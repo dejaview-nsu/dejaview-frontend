@@ -7,7 +7,7 @@ import { ReviewEditor } from "@/features/review-editor";
 import { MoviePoster } from "@/entities/movie";
 
 import { type MyReviewItem } from "@/shared/api";
-import { cn } from "@/shared/lib/cn";
+import { cn } from "@/shared/lib";
 import { routes } from "@/shared/routes";
 import { Button } from "@/shared/ui";
 

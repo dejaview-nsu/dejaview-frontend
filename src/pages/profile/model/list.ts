@@ -308,7 +308,7 @@ const createCollectionModel = <List extends string, Item>({
 };
 
 export const createProfileListFactory = createFactory(() => {
-  const collection = createCollectionModel<ListQuery["list"], UserListMovie>({
+  const $$collection = createCollectionModel<ListQuery["list"], UserListMovie>({
     loadPage: async (query, signal) => {
       const { movies, total } = await getListMovies(query, signal);
       return { items: movies, total };
@@ -316,7 +316,7 @@ export const createProfileListFactory = createFactory(() => {
     movieIdOf: (movie) => movie.movie_id,
   });
 
-  return { ...collection, outputs: { ...collection.outputs, $movies: collection.outputs.$items } };
+  return { ...$$collection, outputs: { ...$$collection.outputs, $movies: $$collection.outputs.$items } };
 });
 
 export const createProfileReviewsFactory = createFactory(() =>

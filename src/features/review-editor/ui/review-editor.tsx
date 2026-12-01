@@ -1,7 +1,7 @@
 import { useUnit } from "effector-react";
 import { useEffect, useId, useRef } from "react";
 
-import { cn } from "@/shared/lib/cn";
+import { cn } from "@/shared/lib";
 import { Alert, Button, ConfirmDialog, FormField } from "@/shared/ui";
 
 import { BODY_LIMIT, BODY_MIN, TITLE_LIMIT, VERDICTS } from "../lib/draft";
