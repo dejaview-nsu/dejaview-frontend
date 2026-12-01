@@ -3,6 +3,7 @@ import { useUnit } from "effector-react";
 import { CircleAlert, Info, Link2, LoaderCircle } from "lucide-react";
 import { useEffect, useRef } from "react";
 
+import { LoginCaptcha } from "@/features/login-captcha";
 import { ResendControls } from "@/features/resend-confirmation";
 
 import { LOGIN_MESSAGES, OIDC_MESSAGES } from "@/shared/config/auth-messages";
@@ -20,6 +21,7 @@ export const LinkAccount = ({ providerName }: { providerName: string }) => {
     passwordError,
     serverMessages,
     emailNotConfirmed,
+    captchaBlocked,
     pending,
     focusRequest,
     changePassword,
@@ -30,6 +32,7 @@ export const LinkAccount = ({ providerName }: { providerName: string }) => {
     password: $$link.outputs.$password,
     passwordError: $$link.outputs.$passwordError,
     serverMessages: $$link.outputs.$serverMessages,
+    captchaBlocked: $$link.outputs.$$captcha.outputs.$blocked,
     emailNotConfirmed: $$link.outputs.$emailNotConfirmed,
     pending: $$link.outputs.$pending,
     focusRequest: $$link.outputs.$focusRequest,
@@ -110,7 +113,15 @@ export const LinkAccount = ({ providerName }: { providerName: string }) => {
         >
           Забыли пароль?
         </Link>
-        <Button type="submit" variant="brand" isDisabled={pending} aria-busy={pending} className="w-full">
+        {!pending && <LoginCaptcha model={$$link.outputs.$$captcha} />}
+
+        <Button
+          type="submit"
+          variant="brand"
+          isDisabled={pending || captchaBlocked}
+          aria-busy={pending}
+          className="w-full"
+        >
           {pending && (
             <LoaderCircle className="motion-safe:animate-spin" size={20} strokeWidth={1.75} aria-hidden="true" />
           )}
