@@ -238,7 +238,7 @@ describe("movie page", () => {
 });
 
 describe("own movie review", () => {
-  it("publishes, hides the second-review action, and only saves edits after confirmation", async () => {
+  it("moves a published review into the shared list and only saves edits after confirmation", async () => {
     const storage = createMockStorage(() => null);
     storage.set(MOCK_STORAGE_KEYS.session, "authenticated");
     const { scope } = await setupMockApiScope({ initialEntry: "/movies/157336", storage });
@@ -254,12 +254,19 @@ describe("own movie review", () => {
     fireEvent.change(form.getByLabelText("Текст отзыва"), { target: { value: "Хорошее кино. ".repeat(24) } });
     await user.click(form.getByRole("button", { name: "Опубликовать" }));
 
-    const mine = within(own.getByRole("article"));
+    expect(screen.queryByRole("region", { name: "Ваш отзыв" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Ваш отзыв" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Добавить отзыв" })).toBeNull();
+
+    const reviews = within(screen.getByRole("region", { name: "Отзывы" }));
+    const mine = within(reviews.getAllByRole("article")[0]);
     expect(mine.getByText("Моё впечатление")).toBeInTheDocument();
-    expect(own.queryByRole("button", { name: "Добавить отзыв" })).toBeNull();
+    expect(mine.getByText("Ваш отзыв")).toBeInTheDocument();
+    expect(reviews.getAllByText("Моё впечатление")).toHaveLength(1);
     await user.click(mine.getByRole("button", { name: "Редактировать" }));
 
-    const editing = within(own.getByRole("form"));
+    const editing = within(reviews.getByRole("form"));
+    expect(screen.queryByRole("region", { name: "Ваш отзыв" })).toBeNull();
     expect(editing.getByLabelText("Вердикт")).toHaveValue("positive");
     fireEvent.change(editing.getByLabelText("Заголовок"), { target: { value: "После второго просмотра" } });
     await user.click(editing.getByRole("button", { name: "Сохранить изменения" }));
@@ -268,12 +275,16 @@ describe("own movie review", () => {
     await user.click(editing.getByRole("button", { name: "Сохранить изменения" }));
     await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Да" }));
 
-    const updated = within(own.getByRole("article"));
+    const updated = within(reviews.getAllByRole("article")[0]);
     expect(updated.getByText("После второго просмотра")).toBeInTheDocument();
     expect(updated.getByText(/Редактирован/)).toBeInTheDocument();
+    expect(updated.getByText("Ваш отзыв")).toBeInTheDocument();
   });
 
-  it("pins the review with its owner controls, then allows a new review after confirmed deletion", async () => {
+  it.each([
+    { name: "alongside other reviews", publicReviews: [REVIEW_FIXTURES[1]] },
+    { name: "without other reviews", publicReviews: [] },
+  ])("keeps the own review in the shared list $name until confirmed deletion", async ({ publicReviews }) => {
     let ownReview: (typeof REVIEW_FIXTURES)[number] | null = {
       ...REVIEW_FIXTURES[0],
       username: "movie_fan_42",
@@ -292,7 +303,7 @@ describe("own movie review", () => {
         if (request.path.startsWith("/movies/157336/reviews")) {
           return jsonResponse(200, {
             ...(ownReview ? { own_review: ownReview } : {}),
-            reviews: [REVIEW_FIXTURES[1]],
+            reviews: publicReviews,
             has_more: false,
           });
         }
@@ -307,28 +318,52 @@ describe("own movie review", () => {
     renderPage(scope);
     const user = userEventSetup();
     const reviews = within(screen.getByRole("region", { name: "Отзывы" }));
-    const ownSection = screen.getByRole("region", { name: "Ваш отзыв" });
-    const own = within(ownSection);
-    const mine = own.getByRole("article");
-    const other = reviews.getByRole("article");
-    expect(
-      ownSection.compareDocumentPosition(screen.getByRole("region", { name: "Отзывы" })) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    const [mine, ...others] = reviews.getAllByRole("article");
+    expect(others).toHaveLength(publicReviews.length);
+    expect(screen.queryByRole("region", { name: "Ваш отзыв" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Ваш отзыв" })).toBeNull();
+    expect(screen.queryByText("Пока никто не оставил отзыв")).toBeNull();
     expect(within(mine).getByRole("button", { name: /Полезный отзыв, положительных реакций/ })).toBeDisabled();
     expect(within(mine).getByText("Мой отзыв")).toBeInTheDocument();
-    expect(within(other).queryByRole("button", { name: "Редактировать" })).toBeNull();
-    expect(own.queryByRole("button", { name: "Добавить отзыв" })).toBeNull();
+    expect(within(mine).getByText("Ваш отзыв")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Добавить отзыв" })).toBeNull();
 
-    await user.click(within(mine).getByRole("button", { name: "Удалить" }));
+    for (const other of others) {
+      expect(within(other).queryByText("Ваш отзыв")).toBeNull();
+      expect(within(other).queryByRole("button", { name: "Редактировать" })).toBeNull();
+      expect(within(other).queryByRole("button", { name: "Удалить" })).toBeNull();
+    }
+
+    await user.click(within(mine).getByRole("button", { name: "Редактировать" }));
+    const editing = within(reviews.getByRole("form"));
+    fireEvent.change(editing.getByLabelText("Заголовок"), { target: { value: "Несохранённое изменение" } });
+    await user.click(editing.getByRole("button", { name: "Отмена" }));
+    expect(reviews.queryByRole("form")).toBeNull();
+    expect(reviews.queryByText("Несохранённое изменение")).toBeNull();
+    expect(within(reviews.getAllByRole("article")[0]).getByText("Мой отзыв")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Ваш отзыв" })).toBeNull();
+
+    if (publicReviews.length > 0) {
+      await user.click(screen.getByRole("button", { name: /Сортировать по:/ }));
+      await user.click(screen.getByRole("option", { name: "Самые старые" }));
+      expect(within(reviews.getAllByRole("article")[0]).getByText("Мой отзыв")).toBeInTheDocument();
+      expect(reviews.getAllByText("Мой отзыв")).toHaveLength(1);
+      expect(reviews.getAllByText("Ваш отзыв")).toHaveLength(1);
+      expect(reviews.getAllByRole("article")).toHaveLength(publicReviews.length + 1);
+      expect(requests.some((request) => request.includes("sort=oldest"))).toBe(true);
+    }
+
+    await user.click(reviews.getByRole("button", { name: "Удалить" }));
     await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Нет" }));
     expect(requests).not.toContain("DELETE /reviews/501");
-    await user.click(within(mine).getByRole("button", { name: "Удалить" }));
+    await user.click(reviews.getByRole("button", { name: "Удалить" }));
     await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Да" }));
 
-    expect(await own.findByRole("button", { name: "Добавить отзыв" })).toBeEnabled();
-    expect(reviews.getAllByRole("article")).toHaveLength(1);
-    expect(own.queryByText("Мой отзыв")).toBeNull();
+    const creation = within(await screen.findByRole("region", { name: "Ваш отзыв" }));
+    expect(creation.getByRole("button", { name: "Добавить отзыв" })).toBeEnabled();
+    expect(reviews.queryAllByRole("article")).toHaveLength(publicReviews.length);
+    expect(reviews.queryByText("Мой отзыв")).toBeNull();
+    expect(reviews.queryByText("Ваш отзыв")).toBeNull();
     expect(requests.filter((request) => request === "DELETE /reviews/501")).toHaveLength(1);
   });
 });

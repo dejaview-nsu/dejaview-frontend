@@ -40,44 +40,35 @@ export const MovieReviews = () => {
 
   return (
     <>
-      <section
-        aria-labelledby="movie-own-review-title"
-        className="flex flex-col gap-6 border-t-2 border-dashed border-divider pt-8"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-5">
-          <div className="flex flex-col gap-3">
-            <h2 id="movie-own-review-title" className="font-heading text-mobile-heading-2 font-bold md:text-heading-2">
-              Ваш отзыв
-            </h2>
-            {canAdd && <p className="text-sm leading-relaxed text-muted">Поделитесь впечатлениями о фильме.</p>}
-          </div>
-          {canAdd && (
-            <Button variant="brand-secondary" onPress={() => add()}>
-              <MessageSquare size={20} aria-hidden="true" /> Добавить отзыв
-            </Button>
-          )}
-        </div>
-
-        {mode !== null && (
-          <div className="mx-auto w-full max-w-[50rem]">
-            <ReviewEditor model={$$reviewActions.$$editor} />
-          </div>
-        )}
-        {ownReview && mode !== "edit" && (
-          <ReviewCard review={ownReview}>
-            {canEdit && (
-              <>
-                <Button variant="brand-secondary-small" onPress={() => edit()}>
-                  Редактировать
-                </Button>
-                <Button variant="brand-ghost" onPress={() => remove()}>
-                  Удалить
-                </Button>
-              </>
+      {(canAdd || mode === "create") && (
+        <section
+          aria-labelledby="movie-own-review-title"
+          className="flex flex-col gap-6 border-t-2 border-dashed border-divider pt-8"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-5">
+            <div className="flex flex-col gap-3">
+              <h2
+                id="movie-own-review-title"
+                className="font-heading text-mobile-heading-2 font-bold md:text-heading-2"
+              >
+                Ваш отзыв
+              </h2>
+              {canAdd && <p className="text-sm leading-relaxed text-muted">Поделитесь впечатлениями о фильме.</p>}
+            </div>
+            {canAdd && (
+              <Button variant="brand-secondary" onPress={() => add()}>
+                <MessageSquare size={20} aria-hidden="true" /> Добавить отзыв
+              </Button>
             )}
-          </ReviewCard>
-        )}
-      </section>
+          </div>
+
+          {mode === "create" && (
+            <div className="mx-auto w-full max-w-[50rem]">
+              <ReviewEditor model={$$reviewActions.$$editor} />
+            </div>
+          )}
+        </section>
+      )}
 
       <section
         aria-labelledby="movie-reviews-title"
@@ -87,24 +78,44 @@ export const MovieReviews = () => {
           <h2 id="movie-reviews-title" className="font-heading text-mobile-heading-2 font-bold md:text-heading-2">
             Отзывы
           </h2>
-          {(reviews.length > 0 || pending || error) && (
+          {(ownReview || reviews.length > 0 || pending || error) && (
             <Select label="Сортировать по:" value={sort} options={SORT_OPTIONS} onChange={sortChanged} />
           )}
         </div>
 
         <div aria-busy={pending} className="flex flex-col gap-5">
+          {mode === "edit" && (
+            <div className="mx-auto w-full max-w-[50rem]">
+              <ReviewEditor model={$$reviewActions.$$editor} />
+            </div>
+          )}
+
+          {ownReview && mode !== "edit" && (
+            <ReviewCard review={ownReview} isOwn>
+              {canEdit && (
+                <>
+                  <Button variant="brand-secondary-small" onPress={() => edit()}>
+                    Редактировать
+                  </Button>
+                  <Button variant="brand-ghost" onPress={() => remove()}>
+                    Удалить
+                  </Button>
+                </>
+              )}
+            </ReviewCard>
+          )}
+
           {reviews.map((review) => (
             <ReviewCard key={review.review_id} review={review} />
           ))}
+
           {pending && (
             <p role="status" className="py-6 text-center text-muted">
               Загружаем отзывы…
             </p>
           )}
-          {!pending && !error && reviews.length === 0 && (
-            <p className="text-base text-muted">
-              {ownReview ? "Других отзывов пока нет" : "Пока никто не оставил отзыв"}
-            </p>
+          {!pending && !error && !ownReview && reviews.length === 0 && (
+            <p className="text-base text-muted">Пока никто не оставил отзыв</p>
           )}
         </div>
 
@@ -130,6 +141,8 @@ export const MovieReviews = () => {
           </Button>
         )}
       </section>
+
+      {mode === "delete" && <ReviewEditor model={$$reviewActions.$$editor} />}
     </>
   );
 };

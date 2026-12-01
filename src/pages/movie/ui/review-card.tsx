@@ -5,7 +5,7 @@ import { type ReactNode } from "react";
 import { $$session } from "@/entities/session";
 
 import { type MovieReview } from "@/shared/api";
-import { cn } from "@/shared/lib/cn";
+import { cn } from "@/shared/lib";
 import { Button } from "@/shared/ui";
 
 import { reactionScore, reviewDate } from "../lib/format";
@@ -16,7 +16,15 @@ const VERDICTS = {
   negative: { text: "Негативно", className: "bg-error-bg text-error-text" },
 };
 
-export const ReviewCard = ({ review, children }: { review: MovieReview; children?: ReactNode }) => {
+export const ReviewCard = ({
+  review,
+  isOwn = false,
+  children,
+}: {
+  review: MovieReview;
+  isOwn?: boolean;
+  children?: ReactNode;
+}) => {
   const { status, loginPressed } = useUnit({
     status: $$session.outputs.$status,
     loginPressed: $$session.inputs.loginPressed,
@@ -27,7 +35,10 @@ export const ReviewCard = ({ review, children }: { review: MovieReview; children
     <article className="flex min-w-0 flex-col gap-4 border-2 border-border-strong bg-card p-4 shadow-hard md:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1">
-          <p className="font-bold break-words">{review.username ?? "Удалённый пользователь"}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="min-w-0 font-bold break-words">{review.username ?? "Удалённый пользователь"}</p>
+            {isOwn && <span className="bg-brand-brown px-2 py-1 text-xs font-semibold text-brand-gold">Ваш отзыв</span>}
+          </div>
           <p className="text-xs leading-relaxed text-muted md:text-sm">
             <time dateTime={review.created_at}>{reviewDate(review.created_at)}</time>
             {review.is_edited && " · Редактирован"}
