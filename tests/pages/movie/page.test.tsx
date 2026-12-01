@@ -203,14 +203,14 @@ describe("movie page", () => {
     expect(screen.getByRole("button", { name: "Оценить" })).toBeDisabled();
     expect(screen.getByRole("checkbox", { name: "Хочу посмотреть" })).toBeEnabled();
     expect(screen.getByRole("checkbox", { name: "Просмотрено" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Добавить отзыв" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Написать отзыв" })).toBeEnabled();
   });
 
   it.each([
     { name: "Оценить", role: "button" },
     { name: "Хочу посмотреть", role: "checkbox" },
     { name: "Просмотрено", role: "checkbox" },
-    { name: "Добавить отзыв", role: "button" },
+    { name: "Написать отзыв", role: "button" },
   ])("opens the existing login dialog for the guest action %s and keeps the movie URL", async ({ name, role }) => {
     const { scope } = await setupMockApiScope({ initialEntry: "/movies/157336?source=search" });
     renderPage(scope);
@@ -221,7 +221,7 @@ describe("movie page", () => {
 
     expect(screen.getByRole("dialog", { name: "Вход в DejaView" })).toBeInTheDocument();
     expect(scope.getState($$session.outputs.$loginDialogPath)).toBe(
-      name === "Добавить отзыв" ? "/movies/157336?review=new&source=search" : "/movies/157336?source=search",
+      name === "Написать отзыв" ? "/movies/157336?review=new&source=search" : "/movies/157336?source=search",
     );
     expect(scope.getState(router.$path)).toBe("/movies/157336");
   });
@@ -246,17 +246,20 @@ describe("own movie review", () => {
     const user = userEventSetup();
     const own = within(screen.getByRole("region", { name: "Ваш отзыв" }));
 
-    await user.click(own.getByRole("button", { name: "Добавить отзыв" }));
+    await user.click(own.getByRole("button", { name: "Написать отзыв" }));
     const form = within(own.getByRole("form"));
     expect(form.getByRole("button", { name: "Опубликовать" })).toBeDisabled();
-    await user.selectOptions(form.getByLabelText("Вердикт"), "positive");
+    await user.click(form.getByRole("button", { name: /Вердикт/ }));
+    await user.click(screen.getByRole("option", { name: "Положительно" }));
     await user.type(form.getByLabelText("Заголовок"), "Моё впечатление");
-    fireEvent.change(form.getByLabelText("Текст отзыва"), { target: { value: "Хорошее кино. ".repeat(24) } });
+    fireEvent.change(form.getByRole("textbox", { name: "Текст отзыва" }), {
+      target: { value: "Хорошее кино. ".repeat(24) },
+    });
     await user.click(form.getByRole("button", { name: "Опубликовать" }));
 
     expect(screen.queryByRole("region", { name: "Ваш отзыв" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "Ваш отзыв" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Добавить отзыв" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Написать отзыв" })).toBeNull();
 
     const reviews = within(screen.getByRole("region", { name: "Отзывы" }));
     const mine = within(reviews.getAllByRole("article")[0]);
@@ -265,9 +268,9 @@ describe("own movie review", () => {
     expect(reviews.getAllByText("Моё впечатление")).toHaveLength(1);
     await user.click(mine.getByRole("button", { name: "Редактировать" }));
 
-    const editing = within(reviews.getByRole("form"));
+    const editing = within(screen.getByRole("dialog", { name: "Редактирование отзыва" }));
     expect(screen.queryByRole("region", { name: "Ваш отзыв" })).toBeNull();
-    expect(editing.getByLabelText("Вердикт")).toHaveValue("positive");
+    expect(editing.getByRole("button", { name: /Вердикт/ })).toHaveTextContent("Положительно");
     fireEvent.change(editing.getByLabelText("Заголовок"), { target: { value: "После второго просмотра" } });
     await user.click(editing.getByRole("button", { name: "Сохранить изменения" }));
     await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Нет" }));
@@ -326,7 +329,7 @@ describe("own movie review", () => {
     expect(within(mine).getByRole("button", { name: /Полезный отзыв, положительных реакций/ })).toBeDisabled();
     expect(within(mine).getByText("Мой отзыв")).toBeInTheDocument();
     expect(within(mine).getByText("Ваш отзыв")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Добавить отзыв" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Написать отзыв" })).toBeNull();
 
     for (const other of others) {
       expect(within(other).queryByText("Ваш отзыв")).toBeNull();
@@ -335,10 +338,10 @@ describe("own movie review", () => {
     }
 
     await user.click(within(mine).getByRole("button", { name: "Редактировать" }));
-    const editing = within(reviews.getByRole("form"));
+    const editing = within(screen.getByRole("dialog", { name: "Редактирование отзыва" }));
     fireEvent.change(editing.getByLabelText("Заголовок"), { target: { value: "Несохранённое изменение" } });
-    await user.click(editing.getByRole("button", { name: "Отмена" }));
-    expect(reviews.queryByRole("form")).toBeNull();
+    await user.click(editing.getByRole("button", { name: "Закрыть редактирование отзыва" }));
+    expect(screen.queryByRole("dialog", { name: "Редактирование отзыва" })).toBeNull();
     expect(reviews.queryByText("Несохранённое изменение")).toBeNull();
     expect(within(reviews.getAllByRole("article")[0]).getByText("Мой отзыв")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Ваш отзыв" })).toBeNull();
@@ -360,7 +363,7 @@ describe("own movie review", () => {
     await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Да" }));
 
     const creation = within(await screen.findByRole("region", { name: "Ваш отзыв" }));
-    expect(creation.getByRole("button", { name: "Добавить отзыв" })).toBeEnabled();
+    expect(creation.getByRole("button", { name: "Написать отзыв" })).toBeEnabled();
     expect(reviews.queryAllByRole("article")).toHaveLength(publicReviews.length);
     expect(reviews.queryByText("Мой отзыв")).toBeNull();
     expect(reviews.queryByText("Ваш отзыв")).toBeNull();

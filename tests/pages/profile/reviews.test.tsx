@@ -55,10 +55,11 @@ describe("my reviews", () => {
     expect(reactions.queryAllByRole("button")).toHaveLength(0);
 
     await user.click(card.getByRole("button", { name: "Редактировать" }));
-    const title = screen.getByLabelText("Заголовок");
+    const editing = within(screen.getByRole("dialog", { name: "Редактирование отзыва" }));
+    const title = editing.getByLabelText("Заголовок");
     expect(title).toHaveValue("Мой заголовок");
     fireEvent.change(title, { target: { value: "Исправленный заголовок" } });
-    await user.click(screen.getByRole("button", { name: "Сохранить изменения" }));
+    await user.click(editing.getByRole("button", { name: "Сохранить изменения" }));
     await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Да" }));
     expect(await screen.findByRole("heading", { name: "Исправленный заголовок" })).toBeVisible();
     expect(screen.getByText(/Редактирован/)).toBeVisible();
@@ -71,6 +72,23 @@ describe("my reviews", () => {
     await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Да" }));
     expect(await screen.findByRole("heading", { name: "Список пуст" })).toBeVisible();
     await waitFor(() => expect(screen.getByText("Отзывов").parentElement?.querySelector("dd")).toHaveTextContent("0"));
+  });
+
+  it("discards unsaved edits when the modal is closed and reopens the saved review", async () => {
+    const user = await openReviews();
+    const card = within(await screen.findByRole("article"));
+
+    await user.click(card.getByRole("button", { name: "Редактировать" }));
+    const editing = within(screen.getByRole("dialog", { name: "Редактирование отзыва" }));
+    fireEvent.change(editing.getByLabelText("Заголовок"), { target: { value: "Несохранённый заголовок" } });
+    await user.keyboard("{Escape}");
+
+    expect(screen.queryByRole("dialog", { name: "Редактирование отзыва" })).toBeNull();
+    expect(card.getByRole("heading", { name: "Мой заголовок" })).toBeVisible();
+    await user.click(card.getByRole("button", { name: "Редактировать" }));
+    expect(
+      within(screen.getByRole("dialog", { name: "Редактирование отзыва" })).getByLabelText("Заголовок"),
+    ).toHaveValue("Мой заголовок");
   });
 
   it("keeps the query and sorting when switching tabs, and restores the list when search is cleared", async () => {

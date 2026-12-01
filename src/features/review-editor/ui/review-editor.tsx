@@ -1,15 +1,25 @@
 import { useUnit } from "effector-react";
+import { CircleAlert, X } from "lucide-react";
 import { useEffect, useId, useRef } from "react";
+import { Button as AriaButton, Dialog, Modal, ModalOverlay } from "react-aria-components";
 
 import { cn } from "@/shared/lib";
-import { Alert, Button, ConfirmDialog, FormField } from "@/shared/ui";
+import { Alert, Button, ConfirmDialog } from "@/shared/ui";
 
-import { BODY_LIMIT, BODY_MIN, TITLE_LIMIT, VERDICTS } from "../lib/draft";
+import { BODY_LIMIT, BODY_MIN, TITLE_LIMIT } from "../lib/draft";
 import { type ReviewEditorModel } from "../model/editor";
+import { VerdictSelect } from "./verdict-select";
 
 const fieldStyle =
-  "w-full border-2 border-border-default bg-input px-4 py-3 text-base text-ink outline-link focus-visible:outline-2 focus-visible:outline-offset-2";
+  "w-full border border-border-default bg-input px-4 py-3 text-base text-ink outline-link focus-visible:outline-2 focus-visible:outline-offset-2";
 const invalidStyle = "border-error-text";
+
+const FieldError = ({ id, message }: { id: string; message: string }) => (
+  <p id={id} className="flex items-start gap-1.5 text-sm text-error-text">
+    <CircleAlert size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
+    {message}
+  </p>
+);
 
 export const ReviewEditor = ({ model }: { model: ReviewEditorModel }) => {
   const {
@@ -46,7 +56,7 @@ export const ReviewEditor = ({ model }: { model: ReviewEditorModel }) => {
     blur: model.inputs.blurred,
   });
   const id = useId();
-  const verdictInput = useRef<HTMLSelectElement>(null);
+  const verdictInput = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (mode === "create" || mode === "edit") verdictInput.current?.focus();
@@ -56,68 +66,71 @@ export const ReviewEditor = ({ model }: { model: ReviewEditorModel }) => {
 
   const editing = mode === "edit";
   const deleting = confirmation === "delete";
+  const disabled = pending || Boolean(confirmation);
+  const titleCounter = `${Array.from(draft.title).length}/${TITLE_LIMIT}`;
+  const bodyCounter = `${Array.from(draft.body).length}/${BODY_LIMIT.toLocaleString("ru-RU")}`;
 
-  return (
-    <>
-      {mode !== "delete" && (
-        <form
-          noValidate
-          aria-labelledby={id + "-heading"}
-          aria-busy={pending}
-          className="flex min-w-0 flex-col gap-5 border-2 border-border-strong bg-card p-5 shadow-hard md:p-8"
-          onSubmit={(event) => {
-            event.preventDefault();
-            submit();
-          }}
-        >
-          <h3 id={id + "-heading"} className="font-heading text-mobile-heading-3 font-bold md:text-heading-3">
-            {editing ? "Редактирование отзыва" : "Добавить отзыв"}
-          </h3>
+  const form = (
+    <form
+      noValidate
+      aria-label={editing ? "Редактирование отзыва" : "Добавить отзыв"}
+      aria-busy={pending}
+      className={cn(
+        "flex min-w-0 flex-col gap-6 border border-border-default bg-card p-6 text-ink shadow-hard-xl md:px-12",
+        editing && "md:pt-12 md:pb-8",
+      )}
+      onSubmit={(event) => {
+        event.preventDefault();
+        submit();
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && !event.defaultPrevented && !editing && !disabled) {
+          event.stopPropagation();
+          cancel();
+        }
+      }}
+    >
+      {editing && (
+        <div className="-mb-4 flex items-start justify-between gap-4">
+          <h2 id={id + "-heading"} className="font-heading text-mobile-heading-2 font-bold md:text-heading-2">
+            Редактирование отзыва
+          </h2>
+          <AriaButton
+            aria-label="Закрыть редактирование отзыва"
+            isDisabled={disabled}
+            onPress={() => cancel()}
+            className="-mt-1 -mr-2 flex min-h-11 min-w-11 cursor-pointer items-center justify-center outline-link hover:opacity-70 focus-visible:outline-2 disabled:cursor-default disabled:opacity-50"
+          >
+            <X size={24} strokeWidth={1.75} aria-hidden="true" />
+          </AriaButton>
+        </div>
+      )}
 
-          {error && !confirmation && <Alert tone="error">{error}</Alert>}
+      {error && !confirmation && <Alert tone="error">{error}</Alert>}
 
-          <fieldset disabled={pending || Boolean(confirmation)} className="flex min-w-0 flex-col gap-5">
-            <div className="flex flex-col gap-2">
-              <label htmlFor={id + "-verdict"} className="font-semibold">
-                Вердикт
-              </label>
-              <select
-                ref={verdictInput}
-                id={id + "-verdict"}
-                className={cn(fieldStyle, errors.verdict && invalidStyle)}
-                value={draft.verdict}
-                required
-                aria-invalid={Boolean(errors.verdict)}
-                aria-describedby={errors.verdict ? id + "-verdict-error" : undefined}
-                onChange={(event) => {
-                  const verdict = VERDICTS.find((option) => option.value === event.target.value);
-                  if (verdict) changeVerdict(verdict.value);
-                }}
-                onBlur={() => blur("verdict")}
-              >
-                <option value="" disabled>
-                  Выберите вердикт
-                </option>
-                {VERDICTS.map(({ label, value }) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-              {errors.verdict && (
-                <p id={id + "-verdict-error"} className="text-sm text-error-text">
-                  {errors.verdict}
-                </p>
-              )}
-            </div>
+      <fieldset disabled={disabled} className="flex min-w-0 flex-col gap-4">
+        <div className="mb-6 flex flex-col gap-2">
+          <VerdictSelect
+            id={id + "-verdict"}
+            value={draft.verdict}
+            invalid={Boolean(errors.verdict)}
+            disabled={disabled}
+            buttonRef={verdictInput}
+            onChange={changeVerdict}
+            onBlur={() => blur("verdict")}
+          />
+          {errors.verdict && <FieldError id={id + "-verdict-error"} message={errors.verdict} />}
+        </div>
 
-            <FormField
+        <div className="flex flex-col gap-2">
+          <label htmlFor={id + "-title"}>Заголовок</label>
+          <div className="relative">
+            <input
               id={id + "-title"}
-              inputRef={null}
-              label="Заголовок"
+              className={cn(fieldStyle, "h-12 pr-20", errors.title && invalidStyle)}
               value={draft.title}
-              error={errors.title ? { message: errors.title } : null}
-              hint={`Необязательно · ${Array.from(draft.title).length}/${TITLE_LIMIT}`}
+              aria-invalid={Boolean(errors.title)}
+              aria-describedby={[id + "-title-counter", errors.title ? id + "-title-error" : ""].join(" ").trim()}
               onChange={(event) =>
                 changeText({
                   field: "title",
@@ -127,58 +140,91 @@ export const ReviewEditor = ({ model }: { model: ReviewEditorModel }) => {
               }
               onBlur={() => blur("title")}
             />
-
-            <div className="flex flex-col gap-2">
-              <label htmlFor={id + "-body"} className="font-semibold">
-                Текст отзыва
-              </label>
-              <textarea
-                id={id + "-body"}
-                rows={6}
-                className={cn(fieldStyle, "resize-y", errors.body && invalidStyle)}
-                required
-                aria-invalid={Boolean(errors.body)}
-                aria-describedby={[id + "-body-hint", errors.body ? id + "-body-error" : ""].join(" ").trim()}
-                value={draft.body}
-                onChange={(event) =>
-                  changeText({
-                    field: "body",
-                    value: event.currentTarget.value,
-                    caret: event.currentTarget.selectionEnd ?? undefined,
-                  })
-                }
-                onBlur={() => blur("body")}
-              />
-              <p id={id + "-body-hint"} className="flex flex-wrap justify-between gap-2 text-sm text-muted">
-                <span>
-                  От {BODY_MIN} до {BODY_LIMIT} символов
-                </span>
-                <span>
-                  {Array.from(draft.body).length}/{BODY_LIMIT}
-                </span>
-              </p>
-              {errors.body && (
-                <p id={id + "-body-error"} className="text-sm text-error-text">
-                  {errors.body}
-                </p>
-              )}
-            </div>
-          </fieldset>
-
-          <div className="flex flex-wrap gap-3 md:justify-end">
-            <Button variant="brand-secondary" isDisabled={pending} onPress={() => cancel()}>
-              Отмена
-            </Button>
-            <Button type="submit" variant="brand" isDisabled={!canSubmit}>
-              {editing ? "Сохранить изменения" : "Опубликовать"}
-            </Button>
+            <span
+              id={id + "-title-counter"}
+              className="pointer-events-none absolute inset-y-0 right-4 flex items-center text-sm text-muted"
+            >
+              {titleCounter}
+            </span>
           </div>
-        </form>
-      )}
+          {errors.title && <FieldError id={id + "-title-error"} message={errors.title} />}
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <label htmlFor={id + "-body"}>
+            Текст отзыва <span aria-hidden="true">*</span>
+          </label>
+          <div className="relative">
+            <textarea
+              id={id + "-body"}
+              rows={6}
+              className={cn(
+                fieldStyle,
+                "block h-48 min-h-48 resize-y pb-10 leading-relaxed",
+                errors.body && invalidStyle,
+              )}
+              required
+              aria-invalid={Boolean(errors.body)}
+              aria-describedby={[id + "-body-counter", id + (errors.body ? "-body-error" : "-body-hint")].join(" ")}
+              value={draft.body}
+              onChange={(event) =>
+                changeText({
+                  field: "body",
+                  value: event.currentTarget.value,
+                  caret: event.currentTarget.selectionEnd ?? undefined,
+                })
+              }
+              onBlur={() => blur("body")}
+            />
+            <span
+              id={id + "-body-counter"}
+              className="pointer-events-none absolute right-4 bottom-3 bg-input pl-2 text-sm text-muted"
+            >
+              {bodyCounter}
+            </span>
+          </div>
+          {errors.body ? (
+            <FieldError id={id + "-body-error"} message={errors.body} />
+          ) : (
+            <p id={id + "-body-hint"} className="text-sm text-muted">
+              Минимум {BODY_MIN} символов
+            </p>
+          )}
+        </div>
+      </fieldset>
+
+      <div className="flex justify-end pt-2">
+        <Button type="submit" variant="brand" isDisabled={!canSubmit}>
+          {editing ? "Сохранить изменения" : "Опубликовать"}
+        </Button>
+      </div>
+    </form>
+  );
+
+  return (
+    <>
+      {mode === "create" && form}
+
+      <ModalOverlay
+        isOpen={editing}
+        isDismissable={!disabled}
+        isKeyboardDismissDisabled={disabled}
+        onOpenChange={(open) => {
+          if (!open && !disabled) cancel();
+        }}
+        className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-header/60 px-4 py-8 font-body md:px-6 md:py-16"
+      >
+        <Modal className="my-auto w-full max-w-[48.75rem] outline-none">
+          <Dialog aria-labelledby={id + "-heading"} className="outline-none">
+            {form}
+          </Dialog>
+        </Modal>
+      </ModalOverlay>
 
       <ConfirmDialog
         isOpen={Boolean(confirmation)}
-        title={deleting ? "Удаление отзыва" : "Сохранение изменений"}
+        title={deleting ? "Удалить отзыв?" : "Сохранить изменения?"}
+        destructive={deleting}
         cancelLabel="Нет"
         confirmLabel="Да"
         closeLabel="Закрыть подтверждение"

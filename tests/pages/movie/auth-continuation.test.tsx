@@ -32,7 +32,7 @@ const begin = async (action: "list" | "review" = "list") => {
   await user.click(
     action === "list"
       ? screen.getByRole("checkbox", { name: "Хочу посмотреть" })
-      : screen.getByRole("button", { name: "Добавить отзыв" }),
+      : screen.getByRole("button", { name: "Написать отзыв" }),
   );
 
   return { scope, storage, view, user };
@@ -174,6 +174,6 @@ describe("adding a movie review as a guest", () => {
     await user.click(screen.getByRole("button", { name: "Закрыть окно входа" }));
     expect(scope.getState(router.$query)).toEqual({ from: "search" });
     expect(screen.queryByRole("button", { name: "Опубликовать" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Добавить отзыв" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Написать отзыв" })).toBeEnabled();
   });
 });

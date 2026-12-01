@@ -1,8 +1,9 @@
 import { useUnit } from "effector-react";
-import { MessageSquare } from "lucide-react";
+import { MessageCircle, Pencil, Trash2 } from "lucide-react";
 
 import { ReviewEditor } from "@/features/review-editor";
 
+import { cn } from "@/shared/lib";
 import { Button, Select } from "@/shared/ui";
 
 import { type ReviewSort } from "../api/request";
@@ -41,32 +42,29 @@ export const MovieReviews = () => {
   return (
     <>
       {(canAdd || mode === "create") && (
-        <section
-          aria-labelledby="movie-own-review-title"
-          className="flex flex-col gap-6 border-t-2 border-dashed border-divider pt-8"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-5">
-            <div className="flex flex-col gap-3">
-              <h2
-                id="movie-own-review-title"
-                className="font-heading text-mobile-heading-2 font-bold md:text-heading-2"
-              >
-                Ваш отзыв
-              </h2>
-              {canAdd && <p className="text-sm leading-relaxed text-muted">Поделитесь впечатлениями о фильме.</p>}
+        <section aria-labelledby="movie-own-review-title" className="border-t-2 border-dashed border-divider pt-8">
+          <div className={cn("flex flex-col gap-2", mode === "create" && "mx-auto w-full max-w-195")}>
+            <div className="flex flex-wrap items-center justify-between gap-5">
+              <div className="flex flex-col gap-2">
+                <h2
+                  id="movie-own-review-title"
+                  className="font-heading text-mobile-heading-2 font-bold md:text-heading-2"
+                >
+                  Ваш отзыв
+                </h2>
+                {canAdd && (
+                  <p className="text-sm leading-relaxed text-muted">Поделитесь своими впечатлениями о фильме</p>
+                )}
+              </div>
+              {canAdd && (
+                <Button variant="brand-secondary" onPress={() => add()}>
+                  <MessageCircle size={20} aria-hidden="true" /> Написать отзыв
+                </Button>
+              )}
             </div>
-            {canAdd && (
-              <Button variant="brand-secondary" onPress={() => add()}>
-                <MessageSquare size={20} aria-hidden="true" /> Добавить отзыв
-              </Button>
-            )}
-          </div>
 
-          {mode === "create" && (
-            <div className="mx-auto w-full max-w-[50rem]">
-              <ReviewEditor model={$$reviewActions.$$editor} />
-            </div>
-          )}
+            {mode === "create" && <ReviewEditor model={$$reviewActions.$$editor} />}
+          </div>
         </section>
       )}
 
@@ -84,21 +82,19 @@ export const MovieReviews = () => {
         </div>
 
         <div aria-busy={pending} className="flex flex-col gap-5">
-          {mode === "edit" && (
-            <div className="mx-auto w-full max-w-[50rem]">
-              <ReviewEditor model={$$reviewActions.$$editor} />
-            </div>
-          )}
-
-          {ownReview && mode !== "edit" && (
+          {ownReview && (
             <ReviewCard review={ownReview} isOwn>
               {canEdit && (
                 <>
-                  <Button variant="brand-secondary-small" onPress={() => edit()}>
-                    Редактировать
+                  <Button variant="brand-link" onPress={() => edit()}>
+                    <Pencil size={20} aria-hidden="true" /> Редактировать
                   </Button>
-                  <Button variant="brand-ghost" onPress={() => remove()}>
-                    Удалить
+                  <Button
+                    variant="brand-control"
+                    className="min-h-11 text-error-text hover:underline"
+                    onPress={() => remove()}
+                  >
+                    <Trash2 size={20} aria-hidden="true" /> Удалить
                   </Button>
                 </>
               )}
@@ -142,7 +138,7 @@ export const MovieReviews = () => {
         )}
       </section>
 
-      {mode === "delete" && <ReviewEditor model={$$reviewActions.$$editor} />}
+      {(mode === "edit" || mode === "delete") && <ReviewEditor model={$$reviewActions.$$editor} />}
     </>
   );
 };

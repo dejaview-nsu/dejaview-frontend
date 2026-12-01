@@ -39,11 +39,11 @@ export const validateDraft = (draft: ReviewDraft) => {
   const unsupported = "Символ U+0000 не поддерживается";
 
   let body: string | null = null;
-  if (bodyLength < BODY_MIN) body = "Введите не менее 300 символов";
+  if (bodyLength < BODY_MIN) body = "Текст отзыва должен содержать не менее 300 символов.";
   if (draft.body.includes("\u0000")) body = unsupported;
 
   return {
-    verdict: draft.verdict ? null : "Выберите вердикт",
+    verdict: draft.verdict ? null : "Выберите вердикт отзыва.",
     title: draft.title.includes("\u0000") ? unsupported : null,
     body,
   };
