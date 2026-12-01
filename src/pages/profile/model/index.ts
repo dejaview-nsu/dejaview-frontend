@@ -3,6 +3,8 @@ export {
   $$listRemoval,
   $$profile,
   $$profileLists,
+  $$profileReviews,
+  $$profileReviewEditor,
   $$signOutDialog,
   $$userProfile,
   $tab,

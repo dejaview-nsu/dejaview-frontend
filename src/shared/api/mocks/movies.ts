@@ -1,4 +1,4 @@
-import type { ListMovieReviewsData, MovieCard, MovieReview } from "../generated";
+import type { MovieCard, MovieReview } from "../generated";
 import { TransportError } from "../transport/errors";
 import { FOUND_RESULTS, TEXT_FOUND_RESULTS } from "./fixtures";
 import { MOCK_STORAGE_KEYS } from "./storage";
@@ -16,6 +16,8 @@ export const REVIEW_SCENARIOS = ["found", "empty", "error"] as const;
 
 export const MOVIE_FIXTURE: MovieCard = {
   movie_id: 157336,
+  ratings_count: 0,
+  average_rating: null,
   title: "Интерстеллар",
   original_title: "Interstellar",
   year: 2014,
@@ -50,6 +52,8 @@ export const MOVIE_FIXTURE: MovieCard = {
 
 export const EMPTY_MOVIE_FIXTURE: MovieCard = {
   movie_id: 1000001,
+  ratings_count: 0,
+  average_rating: null,
   title: "Фильм без данных",
   original_title: "Film Without Data",
   year: null,
@@ -121,37 +125,4 @@ export const movieCard: MockHandler = async ({ request, storage, delays }) => {
   return movie
     ? mockResponse(200, movie)
     : mockResponse(404, { code: "MOVIE_NOT_FOUND", message: "Фильм не найден", field: null });
-};
-
-type ReviewSort = NonNullable<NonNullable<ListMovieReviewsData["query"]>["sort"]>;
-
-export const movieReviews: MockHandler = async ({ request, storage, delays }) => {
-  await wait(delays.jsonMs, request.signal);
-  const url = new URL(request.path, "http://localhost");
-  const scenario = storage.get(MOCK_STORAGE_KEYS.reviewScenario);
-
-  if (scenario === "error")
-    return mockResponse(500, { code: "INTERNAL_ERROR", message: "Произошла ошибка. Попробуйте позже", field: null });
-  if (
-    scenario === "empty" ||
-    storage.get(MOCK_STORAGE_KEYS.movieScenario) === "empty" ||
-    url.pathname.includes("/1000001/")
-  )
-    return mockResponse(200, { reviews: [], has_more: false });
-
-  const sort = (url.searchParams.get("sort") ?? "best") as ReviewSort;
-  const page = Number(url.searchParams.get("page") ?? "1");
-  const reviews = [...REVIEW_FIXTURES].sort((a, b) => {
-    if (sort === "oldest") return a.created_at.localeCompare(b.created_at);
-    if (sort === "newest") return b.created_at.localeCompare(a.created_at);
-
-    const difference = sort === "worst" ? b.dislikes - a.dislikes : b.likes - a.likes;
-
-    return difference || b.created_at.localeCompare(a.created_at);
-  });
-
-  return mockResponse(200, {
-    reviews: reviews.slice((page - 1) * 10, page * 10),
-    has_more: page * 10 < reviews.length,
-  });
 };

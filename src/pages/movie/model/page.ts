@@ -8,8 +8,10 @@ import { $$session } from "@/entities/session";
 import { routes } from "@/shared/routes";
 
 import { createMoviePageFactory } from "./movie";
+import { createMovieReviewActions } from "./review-actions";
 
 export const $$movie = invoke(createMoviePageFactory);
+export const $$reviewActions = invoke(createMovieReviewActions, $$movie);
 export const $$movieLists = invoke(createMovieListsFactory);
 
 sample({

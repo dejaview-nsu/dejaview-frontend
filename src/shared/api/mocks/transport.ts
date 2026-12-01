@@ -1,8 +1,9 @@
 import type { Transport } from "../transport/types";
 import { AUTH_ROUTES } from "./auth";
 import { userMovieLists } from "./lists";
-import { movieCard, movieReviews } from "./movies";
+import { movieCard } from "./movies";
 import { userProfile } from "./profile";
+import { movieReviews, myReviews, writeReview } from "./reviews";
 import { createSearchHandler } from "./search";
 import type { MockStorage } from "./storage";
 import { textSearch } from "./text-search";
@@ -31,6 +32,13 @@ export const createMockTransport =
         /^\/users\/me\/lists\/[^/?]+\/[^/?]+$/.test(request.path))
     )
       handler = userMovieLists;
+
+    if (request.method === "GET" && /^\/users\/me\/reviews(?:\?|$)/.test(request.path)) handler = myReviews;
+    if (
+      (request.method === "POST" && /^\/movies\/[^/?]+\/reviews$/.test(request.path)) ||
+      ((request.method === "PATCH" || request.method === "DELETE") && /^\/reviews\/[^/?]+$/.test(request.path))
+    )
+      handler = writeReview;
 
     if (!handler) {
       console.warn(`Заглушки: нет заглушки для ${route}`);

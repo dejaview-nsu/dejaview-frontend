@@ -14,6 +14,7 @@ export const ConfirmDialog = ({
   closeLabel,
   pending,
   error,
+  destructive = false,
   onCancel,
   onConfirm,
 }: {
@@ -25,6 +26,7 @@ export const ConfirmDialog = ({
   closeLabel: string;
   pending: boolean;
   error: string | null;
+  destructive?: boolean;
   onCancel: () => void;
   onConfirm: () => void;
 }) => {
@@ -68,7 +70,16 @@ export const ConfirmDialog = ({
             <Button variant="brand-secondary" isDisabled={pending} onPress={onCancel}>
               {cancelLabel}
             </Button>
-            <Button variant={pending ? "brand-loading" : "brand"} isDisabled={pending} onPress={onConfirm}>
+            <Button
+              variant={pending ? "brand-loading" : "brand"}
+              className={
+                destructive
+                  ? "bg-error-text text-white shadow-none hover:bg-error-text/90 active:bg-error-text active:shadow-none"
+                  : undefined
+              }
+              isDisabled={pending}
+              onPress={onConfirm}
+            >
               {pending && (
                 <LoaderCircle className="motion-safe:animate-spin" size={20} strokeWidth={1.75} aria-hidden="true" />
               )}

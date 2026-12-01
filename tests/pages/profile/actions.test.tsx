@@ -166,10 +166,10 @@ describe("profile sign out", () => {
 });
 
 describe("profile features that are not ready yet", () => {
-  it.each([
-    ["ratings", "Мои оценки", "Оценки появятся в следующем обновлении"],
-    ["reviews", "Мои отзывы", "Отзывы появятся в следующем обновлении"],
-  ])("shows a placeholder on the %s tab without loading a list", async (tab, name, hint) => {
+  it("shows a placeholder on the ratings tab without loading a list", async () => {
+    const tab = "ratings";
+    const name = "Мои оценки";
+    const hint = "Оценки появятся в следующем обновлении";
     const storage = signedInStorage();
     const mock = createMockTransport({ storage, delays: NO_MOCK_DELAYS });
     const paths: string[] = [];
