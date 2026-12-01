@@ -113,6 +113,8 @@ export const createOidcLinkFactory = createFactory(() => {
 
   sample({ clock: reset, target: $$resend.inputs.reset });
 
+  sample({ clock: reset, target: $$session.inputs.signInCancelled });
+
   return {
     inputs: { emailReceived, passwordChanged, passwordBlurred, submitted, reset },
 
