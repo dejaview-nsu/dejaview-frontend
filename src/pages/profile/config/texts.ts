@@ -41,10 +41,7 @@ export const PROFILE_TEXTS = {
   removeLabel: (title: string) => `Удалить «${title}» из списка`,
   removeFailed: INTERNAL_ERROR_MESSAGE,
   comingSoonTitle: "Скоро будет готово",
-  comingSoonHint: {
-    ratings: "Оценки появятся в следующем обновлении",
-    reviews: "Отзывы появятся в следующем обновлении",
-  },
+  ratingsHint: "Оценки появятся в следующем обновлении",
   comingSoon: "Скоро будет готово",
   securityTitle: "Безопасность",
   editName: "Изменить имя",

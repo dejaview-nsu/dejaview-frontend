@@ -17,7 +17,13 @@ export const ListToolbar = ({
   model,
   sort,
 }: {
-  model: ReturnType<typeof createProfileListFactory>;
+  model: {
+    outputs: Pick<ReturnType<typeof createProfileListFactory>["outputs"], "$draft">;
+    inputs: Pick<
+      ReturnType<typeof createProfileListFactory>["inputs"],
+      "draftChanged" | "searchSubmitted" | "searchCleared" | "sortSelected"
+    >;
+  };
   sort: ListSort;
 }) => {
   const { draft, changeDraft, submit, clear, selectSort } = useUnit({

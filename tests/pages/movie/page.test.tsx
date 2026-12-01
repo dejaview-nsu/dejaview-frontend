@@ -184,7 +184,7 @@ describe("movie page", () => {
     expect(scope.getState($$movie.outputs.$status)).toBe("ready");
   });
 
-  it("keeps future actions disabled for an authenticated user", async () => {
+  it("enables review creation for an authenticated viewer without a review", async () => {
     const { scope } = await setupSessionScope({
       initialEntry: "/movies/1",
       authenticated: true,
@@ -203,14 +203,14 @@ describe("movie page", () => {
     expect(screen.getByRole("button", { name: "Оценить" })).toBeDisabled();
     expect(screen.getByRole("checkbox", { name: "Хочу посмотреть" })).toBeEnabled();
     expect(screen.getByRole("checkbox", { name: "Просмотрено" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Написать отзыв" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Добавить отзыв" })).toBeEnabled();
   });
 
   it.each([
     { name: "Оценить", role: "button" },
     { name: "Хочу посмотреть", role: "checkbox" },
     { name: "Просмотрено", role: "checkbox" },
-    { name: "Написать отзыв", role: "button" },
+    { name: "Добавить отзыв", role: "button" },
   ])("opens the existing login dialog for the guest action %s and keeps the movie URL", async ({ name, role }) => {
     const { scope } = await setupMockApiScope({ initialEntry: "/movies/157336?source=search" });
     renderPage(scope);
@@ -220,7 +220,9 @@ describe("movie page", () => {
     await userEventSetup().click(action);
 
     expect(screen.getByRole("dialog", { name: "Вход в DejaView" })).toBeInTheDocument();
-    expect(scope.getState($$session.outputs.$loginDialogPath)).toBe("/movies/157336?source=search");
+    expect(scope.getState($$session.outputs.$loginDialogPath)).toBe(
+      name === "Добавить отзыв" ? "/movies/157336?review=new&source=search" : "/movies/157336?source=search",
+    );
     expect(scope.getState(router.$path)).toBe("/movies/157336");
   });
 
@@ -232,5 +234,101 @@ describe("movie page", () => {
 
     expect(history.location.pathname).toBe("/");
     expect(history.index).toBe(0);
+  });
+});
+
+describe("own movie review", () => {
+  it("publishes, hides the second-review action, and only saves edits after confirmation", async () => {
+    const storage = createMockStorage(() => null);
+    storage.set(MOCK_STORAGE_KEYS.session, "authenticated");
+    const { scope } = await setupMockApiScope({ initialEntry: "/movies/157336", storage });
+    renderPage(scope);
+    const user = userEventSetup();
+    const own = within(screen.getByRole("region", { name: "Ваш отзыв" }));
+
+    await user.click(own.getByRole("button", { name: "Добавить отзыв" }));
+    const form = within(own.getByRole("form"));
+    expect(form.getByRole("button", { name: "Опубликовать" })).toBeDisabled();
+    await user.selectOptions(form.getByLabelText("Вердикт"), "positive");
+    await user.type(form.getByLabelText("Заголовок"), "Моё впечатление");
+    fireEvent.change(form.getByLabelText("Текст отзыва"), { target: { value: "Хорошее кино. ".repeat(24) } });
+    await user.click(form.getByRole("button", { name: "Опубликовать" }));
+
+    const mine = within(own.getByRole("article"));
+    expect(mine.getByText("Моё впечатление")).toBeInTheDocument();
+    expect(own.queryByRole("button", { name: "Добавить отзыв" })).toBeNull();
+    await user.click(mine.getByRole("button", { name: "Редактировать" }));
+
+    const editing = within(own.getByRole("form"));
+    expect(editing.getByLabelText("Вердикт")).toHaveValue("positive");
+    fireEvent.change(editing.getByLabelText("Заголовок"), { target: { value: "После второго просмотра" } });
+    await user.click(editing.getByRole("button", { name: "Сохранить изменения" }));
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Нет" }));
+    expect(scope.getState($$movie.$$reviews.outputs.$ownReview)?.title).toBe("Моё впечатление");
+    await user.click(editing.getByRole("button", { name: "Сохранить изменения" }));
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Да" }));
+
+    const updated = within(own.getByRole("article"));
+    expect(updated.getByText("После второго просмотра")).toBeInTheDocument();
+    expect(updated.getByText(/Редактирован/)).toBeInTheDocument();
+  });
+
+  it("pins the review with its owner controls, then allows a new review after confirmed deletion", async () => {
+    let ownReview: (typeof REVIEW_FIXTURES)[number] | null = {
+      ...REVIEW_FIXTURES[0],
+      username: "movie_fan_42",
+      title: "Мой отзыв",
+      review_id: 501,
+    };
+    const storage = createMockStorage(() => null);
+    storage.set(MOCK_STORAGE_KEYS.session, "authenticated");
+    const fallback = createMockTransport({ storage, delays: NO_MOCK_DELAYS });
+    const requests: string[] = [];
+    const { scope } = await setupSessionScope({
+      initialEntry: "/movies/157336",
+      authenticated: true,
+      transport: async (request) => {
+        requests.push(`${request.method} ${request.path}`);
+        if (request.path.startsWith("/movies/157336/reviews")) {
+          return jsonResponse(200, {
+            ...(ownReview ? { own_review: ownReview } : {}),
+            reviews: [REVIEW_FIXTURES[1]],
+            has_more: false,
+          });
+        }
+        if (request.method === "DELETE" && request.path === "/reviews/501") {
+          ownReview = null;
+
+          return jsonResponse(204, null);
+        }
+        return fallback(request);
+      },
+    });
+    renderPage(scope);
+    const user = userEventSetup();
+    const reviews = within(screen.getByRole("region", { name: "Отзывы" }));
+    const ownSection = screen.getByRole("region", { name: "Ваш отзыв" });
+    const own = within(ownSection);
+    const mine = own.getByRole("article");
+    const other = reviews.getByRole("article");
+    expect(
+      ownSection.compareDocumentPosition(screen.getByRole("region", { name: "Отзывы" })) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(within(mine).getByRole("button", { name: /Полезный отзыв, положительных реакций/ })).toBeDisabled();
+    expect(within(mine).getByText("Мой отзыв")).toBeInTheDocument();
+    expect(within(other).queryByRole("button", { name: "Редактировать" })).toBeNull();
+    expect(own.queryByRole("button", { name: "Добавить отзыв" })).toBeNull();
+
+    await user.click(within(mine).getByRole("button", { name: "Удалить" }));
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Нет" }));
+    expect(requests).not.toContain("DELETE /reviews/501");
+    await user.click(within(mine).getByRole("button", { name: "Удалить" }));
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Да" }));
+
+    expect(await own.findByRole("button", { name: "Добавить отзыв" })).toBeEnabled();
+    expect(reviews.getAllByRole("article")).toHaveLength(1);
+    expect(own.queryByText("Мой отзыв")).toBeNull();
+    expect(requests.filter((request) => request === "DELETE /reviews/501")).toHaveLength(1);
   });
 });

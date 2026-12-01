@@ -23,13 +23,17 @@ const renderApp = (scope: Scope) =>
     </Provider>,
   );
 
-const begin = async () => {
+const begin = async (action: "list" | "review" = "list") => {
   const storage = createTestMockStorage();
   const { scope } = await act(() => setupMockApiScope({ initialEntry: "/movies/603?from=search", storage }));
   const view = renderApp(scope);
   const user = userEventSetup();
 
-  await user.click(screen.getByRole("checkbox", { name: "Хочу посмотреть" }));
+  await user.click(
+    action === "list"
+      ? screen.getByRole("checkbox", { name: "Хочу посмотреть" })
+      : screen.getByRole("button", { name: "Добавить отзыв" }),
+  );
 
   return { scope, storage, view, user };
 };
@@ -132,5 +136,44 @@ describe("movie list continuation through authentication pages", () => {
 
     expect(reloaded.scope.getState(router.$path)).toBe("/");
     expect(reloaded.scope.getState($$movieListIntent.outputs.$intent)).toBeNull();
+  });
+});
+
+describe("adding a movie review as a guest", () => {
+  it("opens the review form after login in the dialog and restores the original address", async () => {
+    const { scope, user } = await begin("review");
+    const dialog = within(screen.getByRole("dialog", { name: "Вход в DejaView" }));
+    await user.type(dialog.getByLabelText("Имя пользователя или Email"), "movie_fan_42");
+    await user.type(dialog.getByLabelText("Пароль", { exact: true }), "Password123!");
+    await user.click(dialog.getByRole("button", { name: "Войти" }));
+
+    expect(await screen.findByRole("button", { name: "Опубликовать" })).toBeDisabled();
+    expect(scope.getState(router.$path)).toBe("/movies/603");
+    expect(scope.getState(router.$query)).toEqual({ from: "search" });
+  });
+
+  it("restores the form after an external sign-in reload", async () => {
+    const { storage, view, user } = await begin("review");
+    const provider = within(screen.getByRole("dialog")).getByRole("link", { name: "Продолжить с Google" });
+    provider.addEventListener("click", (event) => event.preventDefault());
+    await user.click(provider);
+    view.unmount();
+    storage.set(MOCK_STORAGE_KEYS.session, "authenticated");
+
+    const { scope } = await act(() =>
+      setupMockApiScope({ initialEntry: "/auth/oidc?provider=google&result=success", storage }),
+    );
+    renderApp(scope);
+
+    expect(await screen.findByRole("button", { name: "Опубликовать" })).toBeDisabled();
+    expect(scope.getState(router.$query)).toEqual({ from: "search" });
+  });
+
+  it("dismissal cancels the queued action", async () => {
+    const { scope, user } = await begin("review");
+    await user.click(screen.getByRole("button", { name: "Закрыть окно входа" }));
+    expect(scope.getState(router.$query)).toEqual({ from: "search" });
+    expect(screen.queryByRole("button", { name: "Опубликовать" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Добавить отзыв" })).toBeEnabled();
   });
 });

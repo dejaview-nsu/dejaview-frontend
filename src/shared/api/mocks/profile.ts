@@ -2,6 +2,7 @@ import type { UserProfile } from "../generated";
 import { TransportError } from "../transport/errors";
 import { COMMON_ERRORS } from "./fixtures";
 import { readMockLists } from "./lists";
+import { readMyReviewRecords } from "./reviews";
 import { clearMockSession, getMockUsername, hasMockSession } from "./session";
 import { MOCK_STORAGE_KEYS, type MockStorage } from "./storage";
 import { type MockHandler, mockResponse, wait } from "./utils";
@@ -57,7 +58,7 @@ export const userProfile: MockHandler = async ({ request, storage, delays }) => 
       watched_count: readMockLists(storage).watched.length,
       ratings_count: rated ? 38 : 0,
       average_rating: rated ? 7.8 : 0,
-      reviews_count: rated ? 12 : 0,
+      reviews_count: readMyReviewRecords(storage).length,
     },
   };
 

@@ -3,60 +3,74 @@ import { createFactory } from "@withease/factories";
 import { createEvent, createStore, sample } from "effector";
 import { readonly } from "patronum";
 
-import { isSessionError, toApiError, type UserListMovie } from "@/shared/api";
+import { getMyReviews, isSessionError, type MyReviewItem, toApiError, type UserListMovie } from "@/shared/api";
 
 import { getListMovies, type ListQuery, type ListSort } from "../api/request";
 import { countPages } from "../lib/pagination";
 
 type Status = "idle" | "loading" | "ready" | "failed";
-type Request = { query: ListQuery; revision: number; silent: boolean; fullTotal: number | null; resetTotal?: boolean };
-type Removal = { list: ListQuery["list"]; movieId: number };
+type CollectionQuery<List extends string> = Omit<ListQuery, "list"> & { list: List };
+type Request<List extends string> = {
+  query: CollectionQuery<List>;
+  revision: number;
+  silent: boolean;
+  fullTotal: number | null;
+  resetTotal?: boolean;
+};
+type Removal<List extends string> = { list: List; movieId: number };
 
-const isSameQuery = (left: ListQuery | null, right: ListQuery) =>
+const isSameQuery = (left: CollectionQuery<string> | null, right: CollectionQuery<string>) =>
   left !== null &&
   left.list === right.list &&
   left.sort === right.sort &&
   left.q === right.q &&
   left.page === right.page;
 
-export const createProfileListFactory = createFactory(() => {
-  const opened = createEvent<ListQuery>();
+const createCollectionModel = <List extends string, Item>({
+  loadPage,
+  movieIdOf,
+}: {
+  loadPage: (query: CollectionQuery<List>, signal: AbortSignal) => Promise<{ items: Item[]; total: number }>;
+  movieIdOf: (item: Item) => number;
+}) => {
+  const opened = createEvent<CollectionQuery<List>>();
   const closed = createEvent();
   const retryPressed = createEvent();
+  const refreshed = createEvent();
   const pageSelected = createEvent<number>();
   const sortSelected = createEvent<ListSort>();
   const draftChanged = createEvent<string>();
   const searchSubmitted = createEvent();
   const searchCleared = createEvent();
-  const movieRemoved = createEvent<Removal>();
-  const loadStarted = createEvent<Request>();
+  const movieRemoved = createEvent<Removal<List>>();
+  const loadStarted = createEvent<Request<List>>();
 
   const listMutation = createMutation({
     name: "profile.list",
-    handler: async ({ query, fullTotal }: Request) => {
+    handler: async ({ query, fullTotal }: Request<List>) => {
       const controller = new AbortController();
       onAbort(() => controller.abort());
 
-      let result = await getListMovies(query, controller.signal);
+      let result = await loadPage(query, controller.signal);
 
       while (query.page > Math.max(1, countPages(result.total)) && !controller.signal.aborted) {
         query = { ...query, page: Math.max(1, countPages(result.total)) };
         if (result.total === 0) break;
-        result = await getListMovies(query, controller.signal);
+        result = await loadPage(query, controller.signal);
       }
 
       if (!query.q) fullTotal = result.total;
       if (query.q && result.total === 0 && fullTotal === null && !controller.signal.aborted) {
-        fullTotal = (await getListMovies({ ...query, q: "", page: 1 }, controller.signal)).total;
+        fullTotal = (await loadPage({ ...query, q: "", page: 1 }, controller.signal)).total;
       }
 
       return { ...result, query, fullTotal };
     },
   });
 
-  const $query = createStore<ListQuery | null>(null);
+  const $query = createStore<CollectionQuery<List> | null>(null);
   const $revision = createStore(0);
-  const $movies = createStore<UserListMovie[]>([]);
+  const $items = createStore<Item[]>([]);
   const $total = createStore(0);
   const $status = createStore<Status>("idle");
 
@@ -113,6 +127,19 @@ export const createProfileListFactory = createFactory(() => {
   });
 
   sample({
+    clock: refreshed,
+    source: { query: $query, revision: $revision, status: $status },
+    filter: ({ query }) => query !== null,
+    fn: ({ query, revision, status }) => ({
+      query: query!,
+      revision: revision + 1,
+      silent: status === "ready",
+      fullTotal: null,
+    }),
+    target: loadStarted,
+  });
+
+  sample({
     clock: retryPressed,
     source: {
       query: $query,
@@ -146,7 +173,7 @@ export const createProfileListFactory = createFactory(() => {
 
   sample({ clock: reloadStarted, fn: () => "loading" as const, target: $status });
 
-  sample({ clock: reloadStarted, fn: () => [], target: $movies });
+  sample({ clock: reloadStarted, fn: () => [], target: $items });
 
   sample({ clock: loadStarted, fn: ({ fullTotal }) => fullTotal, target: $fullTotal });
 
@@ -165,7 +192,7 @@ export const createProfileListFactory = createFactory(() => {
 
   sample({ clock: loaded, fn: ({ fullTotal }) => fullTotal, target: $fullTotal });
 
-  sample({ clock: loaded, fn: ({ movies }) => movies, target: $movies });
+  sample({ clock: loaded, fn: ({ items }) => items, target: $items });
 
   sample({ clock: loaded, fn: ({ total }) => total, target: $total });
 
@@ -196,7 +223,7 @@ export const createProfileListFactory = createFactory(() => {
     clock: movieRemoved,
     source: {
       query: $query,
-      movies: $movies,
+      items: $items,
       total: $total,
       status: $status,
       pending: listMutation.$pending,
@@ -205,17 +232,17 @@ export const createProfileListFactory = createFactory(() => {
       fullTotal: $fullTotal,
     },
     filter: ({ query }, { list }) => query?.list === list,
-    fn: ({ query, movies, total, status, pending, refreshFailed, revision, fullTotal }, { movieId }) => {
+    fn: ({ query, items, total, status, pending, refreshFailed, revision, fullTotal }, { movieId }) => {
       const current = query!;
-      const remaining = movies.filter((movie) => movie.movie_id !== movieId);
-      const visible = remaining.length !== movies.length;
+      const remaining = items.filter((item) => movieIdOf(item) !== movieId);
+      const visible = remaining.length !== items.length;
       const nextTotal = visible ? total - 1 : total;
       const knownTotal = fullTotal === null ? null : Math.max(0, fullTotal - 1);
       return {
         query: current,
         revision: revision + 1,
         silent: status === "ready" && remaining.length > 0,
-        movies: remaining,
+        items: remaining,
         total: nextTotal,
         fullTotal: knownTotal,
         complete:
@@ -224,13 +251,13 @@ export const createProfileListFactory = createFactory(() => {
           !refreshFailed &&
           current.page === 1 &&
           visible &&
-          movies.length === total &&
+          items.length === total &&
           (!current.q || nextTotal > 0 || knownTotal !== null),
       };
     },
   });
 
-  sample({ clock: removalApplied, fn: ({ movies }) => movies, target: $movies });
+  sample({ clock: removalApplied, fn: ({ items }) => items, target: $items });
 
   sample({ clock: removalApplied, fn: ({ total }) => total, target: $total });
 
@@ -247,7 +274,7 @@ export const createProfileListFactory = createFactory(() => {
 
   sample({ clock: closed, fn: () => null, target: [$query, $fullTotal] });
 
-  sample({ clock: closed, fn: () => [], target: $movies });
+  sample({ clock: closed, fn: () => [], target: $items });
 
   sample({ clock: closed, fn: () => 0, target: $total });
 
@@ -258,6 +285,7 @@ export const createProfileListFactory = createFactory(() => {
       opened,
       closed,
       retryPressed,
+      refreshed,
       movieRemoved,
       pageSelected,
       sortSelected,
@@ -267,7 +295,7 @@ export const createProfileListFactory = createFactory(() => {
     },
     outputs: {
       $query: readonly($query),
-      $movies: readonly($movies),
+      $items: readonly($items),
       $total: readonly($total),
       $status: readonly($status),
       $refreshFailed: readonly($refreshFailed),
@@ -277,4 +305,23 @@ export const createProfileListFactory = createFactory(() => {
     },
     __: { listMutation },
   };
+};
+
+export const createProfileListFactory = createFactory(() => {
+  const collection = createCollectionModel<ListQuery["list"], UserListMovie>({
+    loadPage: async (query, signal) => {
+      const { movies, total } = await getListMovies(query, signal);
+      return { items: movies, total };
+    },
+    movieIdOf: (movie) => movie.movie_id,
+  });
+
+  return { ...collection, outputs: { ...collection.outputs, $movies: collection.outputs.$items } };
 });
+
+export const createProfileReviewsFactory = createFactory(() =>
+  createCollectionModel<"reviews", MyReviewItem>({
+    loadPage: ({ page, sort, q }, signal) => getMyReviews({ page, sort, query: q, signal }),
+    movieIdOf: ({ movie }) => movie.movie_id,
+  }),
+);

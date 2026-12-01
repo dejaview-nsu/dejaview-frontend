@@ -8,7 +8,6 @@ import { backOrHomeRequested, routes } from "@/shared/routes";
 import { Button, buttonVariants, Panel } from "@/shared/ui";
 
 import { $$movie } from "../model/page";
-import { MovieReviewAction } from "./movie-actions";
 import { MovieCast } from "./movie-cast";
 import { MovieDetails } from "./movie-details";
 import { MovieReviews } from "./movie-reviews";
@@ -94,7 +93,6 @@ export const MoviePage = () => {
           </section>
 
           <MovieCast actors={movie.actors} />
-          <MovieReviewAction />
           <MovieReviews />
         </>
       )}

@@ -1,5 +1,6 @@
 import { useUnit } from "effector-react";
 import { ThumbsDown, ThumbsUp } from "lucide-react";
+import { type ReactNode } from "react";
 
 import { $$session } from "@/entities/session";
 
@@ -15,7 +16,7 @@ const VERDICTS = {
   negative: { text: "Негативно", className: "bg-error-bg text-error-text" },
 };
 
-export const ReviewCard = ({ review }: { review: MovieReview }) => {
+export const ReviewCard = ({ review, children }: { review: MovieReview; children?: ReactNode }) => {
   const { status, loginPressed } = useUnit({
     status: $$session.outputs.$status,
     loginPressed: $$session.inputs.loginPressed,
@@ -60,6 +61,7 @@ export const ReviewCard = ({ review }: { review: MovieReview }) => {
           <ThumbsDown size={18} aria-hidden="true" /> {review.dislikes}
         </Button>
       </div>
+      {children && <div className="flex flex-wrap gap-3">{children}</div>}
     </article>
   );
 };

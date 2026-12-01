@@ -16,6 +16,7 @@ export const createMovieReviewsFactory = createFactory(() => {
   const morePressed = createEvent();
   const retryPressed = createEvent();
   const refreshed = createEvent();
+  const ownChanged = createEvent<MovieReview | null>();
   const restarted = createEvent<{ movieId: string; sort: ReviewSort }>();
   const requested = createEvent<ReviewRequest>();
 
@@ -29,6 +30,8 @@ export const createMovieReviewsFactory = createFactory(() => {
   const $request = createStore<ReviewRequest | null>(null);
   const $revision = createStore(0);
   const $reviews = createStore<MovieReview[]>([]);
+  const $ownReview = createStore<MovieReview | null>(null);
+  const $ownershipLoaded = createStore(false);
   const $hasMore = createStore(false);
   const $pending = createStore(false);
   const $error = createStore(false);
@@ -46,7 +49,7 @@ export const createMovieReviewsFactory = createFactory(() => {
   });
 
   sample({
-    clock: refreshed,
+    clock: [refreshed, ownChanged],
     source: $request,
     filter: (request) => request !== null,
     fn: (request) => ({ movieId: request!.movieId, sort: request!.sort }),
@@ -84,6 +87,10 @@ export const createMovieReviewsFactory = createFactory(() => {
 
   sample({ clock: [restarted, closed], fn: () => [], target: $reviews });
 
+  sample({ clock: [opened, refreshed, closed], fn: () => null, target: $ownReview });
+
+  sample({ clock: [opened, refreshed, closed], fn: () => false, target: $ownershipLoaded });
+
   sample({ clock: [restarted, closed], fn: () => false, target: $hasMore });
 
   sample({ clock: [requested, closed], fn: () => false, target: $error });
@@ -102,6 +109,18 @@ export const createMovieReviewsFactory = createFactory(() => {
     filter: (request, { params }) => request?.revision === params.revision && request.page === params.page,
     fn: (_, response) => response,
   });
+
+  const firstPageLoaded = sample({
+    clock: succeeded,
+    filter: ({ params }) => params.page === 1,
+    fn: ({ params, result }) => ({ movieId: params.movieId, ownReview: result.own_review ?? null }),
+  });
+
+  sample({ clock: firstPageLoaded, fn: ({ ownReview }) => ownReview, target: $ownReview });
+
+  sample({ clock: ownChanged, target: $ownReview });
+
+  sample({ clock: [firstPageLoaded, ownChanged], fn: () => true, target: $ownershipLoaded });
 
   const failed = sample({
     clock: reviewsMutation.finished.failure,
@@ -128,9 +147,12 @@ export const createMovieReviewsFactory = createFactory(() => {
   sample({ clock: failed, fn: () => true, target: $error });
 
   return {
-    inputs: { opened, closed, sortChanged, morePressed, retryPressed, refreshed },
+    inputs: { opened, closed, sortChanged, morePressed, retryPressed, refreshed, ownChanged },
     outputs: {
       $reviews: readonly($reviews),
+      $ownReview: readonly($ownReview),
+      $ownershipLoaded: readonly($ownershipLoaded),
+      firstPageLoaded,
       $hasMore: readonly($hasMore),
       $pending: readonly($pending),
       $error: readonly($error),
