@@ -22,6 +22,7 @@ export const $$userProfile = invoke(createProfileFactory);
 export const $$profileLists = {
   want_to_watch: invoke(createProfileListFactory),
   watched: invoke(createProfileListFactory),
+  ratings: invoke(createProfileListFactory),
 };
 export const $$changePassword = invoke(createChangePasswordFactory, {
   $hasPassword: $$session.outputs.$user.map((user) => user?.has_password ?? true),

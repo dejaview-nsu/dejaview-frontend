@@ -65,7 +65,7 @@ describe("movie list controls", () => {
     await waitFor(() => expect(wantToWatch).not.toBeChecked());
     expect(watched).toBeChecked();
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.getByLabelText("Оценок пока нет")).toHaveTextContent("—");
+    expect(screen.getByText("Общая оценка: – · Количество оценок: 0")).toBeInTheDocument();
 
     await act(() => allSettled(router.navigate, { scope, params: { path: "/movies/603" } }));
     expect(screen.getByRole("checkbox", { name: "Просмотрено" })).not.toBeChecked();

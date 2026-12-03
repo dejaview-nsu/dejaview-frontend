@@ -78,7 +78,7 @@ describe("profile page", () => {
     await user.click(await screen.findByRole("button", { name: "Оценить фильм «Матрица»" }));
     await user.click(await screen.findByRole("button", { name: "Оценка 9 из 10" }));
 
-    const editor = () => within(screen.getByRole("dialog", { name: "Оценка фильма" }));
+    const editor = () => within(screen.getByRole("dialog", { name: /^(Оценить фильм|Изменить оценку фильма)$/ }));
     await waitFor(() => {
       expect(editor().getByText("Общая оценка: 9,0 · Количество оценок: 1")).toBeVisible();
       expect(editor().getByText("Ваша оценка: 9")).toBeVisible();
@@ -97,8 +97,14 @@ describe("profile page", () => {
 
     await user.click(screen.getByRole("link", { name: "Матрица" }));
     expect(await screen.findByText("Ваша оценка: 7")).toBeVisible();
+    await user.click(await screen.findByRole("button", { name: "Оценка 8 из 10" }));
+    expect(await screen.findByText("Ваша оценка: 8")).toBeVisible();
+
+    await user.click(screen.getByRole("button", { name: /Меню пользователя/ }));
+    await user.click(screen.getByRole("menuitem", { name: "Профиль" }));
+    await user.click(screen.getByRole("tab", { name: "Мои оценки" }));
     await user.click(await screen.findByRole("button", { name: "Изменить оценку фильма «Матрица»" }));
-    await user.click(await screen.findByRole("button", { name: "Удалить оценку" }));
+    await user.click(await editor().findByRole("button", { name: "Удалить оценку" }));
 
     await waitFor(() => {
       expect(editor().getByText("Общая оценка: – · Количество оценок: 0")).toBeVisible();
@@ -106,8 +112,7 @@ describe("profile page", () => {
     });
 
     await user.click(editor().getByRole("button", { name: "Закрыть" }));
-    await user.click(screen.getByRole("button", { name: /Меню пользователя/ }));
-    await user.click(screen.getByRole("menuitem", { name: "Профиль" }));
+    expect(await screen.findByRole("heading", { name: "Список пуст" })).toBeVisible();
     await user.click(screen.getByRole("tab", { name: "Просмотрено" }));
     expect(await screen.findByRole("button", { name: "Оценить фильм «Матрица»" })).toBeVisible();
     expect(statValue("Оценок")).toHaveTextContent("0");
@@ -124,7 +129,7 @@ describe("profile page", () => {
 
     await user.click(await screen.findByRole("button", { name: "Изменить оценку фильма «Матрица»" }));
     await user.click(await screen.findByRole("button", { name: "Оценка 10 из 10" }));
-    const dialog = within(screen.getByRole("dialog", { name: "Оценка фильма" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Изменить оценку фильма" }));
 
     expect(await dialog.findByRole("alert")).toBeVisible();
     expect(dialog.getByText("Ваша оценка: 6")).toBeVisible();
@@ -158,7 +163,7 @@ describe("profile page", () => {
     failRead = true;
     await user.click(score);
 
-    const dialog = within(screen.getByRole("dialog", { name: "Оценка фильма" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Оценить фильм" }));
     expect(await dialog.findByRole("alert")).toHaveTextContent("Оценка сохранена");
     expect(score).toBeDisabled();
 
@@ -167,6 +172,77 @@ describe("profile page", () => {
 
     expect(await dialog.findByText("Ваша оценка: 8")).toBeVisible();
     expect(writes).toBe(1);
+  });
+
+  it("uses server search and sorting and returns to the previous ratings page when its last score is removed", async () => {
+    const storage = signedInStorage();
+    storage.set(MOCK_STORAGE_KEYS.ratings, JSON.stringify({ movie_fan_42: { 603: 8 } }));
+    const mock = createMockTransport({ storage, delays: NO_MOCK_DELAYS });
+    const queries: string[] = [];
+    let removed = false;
+    const transport: Transport = async (request) => {
+      const url = new URL(request.path, "http://localhost");
+      if (url.pathname !== "/users/me/ratings") {
+        const response = await mock(request);
+        if (request.method === "DELETE" && request.path === "/movies/603/rating" && response.status === 204)
+          removed = true;
+
+        return response;
+      }
+
+      queries.push(url.search);
+      const page = Number(url.searchParams.get("page"));
+      const movies =
+        page === 1
+          ? Array.from({ length: 24 }, (_, index) => ({
+              movie_id: index + 10,
+              title: `Матрица ${index + 1}`,
+              poster_url: null,
+              average_rating: 7.5,
+              user_rating: 9,
+            }))
+          : removed
+            ? []
+            : [{ movie_id: 603, title: "Матрица", poster_url: null, average_rating: 8, user_rating: 8 }];
+
+      return jsonResponse(200, { movies, total: removed ? 24 : 25 });
+    };
+    const { scope } = await act(() => setupApiScope({ initialEntry: "/profile?tab=ratings", transport }));
+    renderApp(scope);
+    const user = userEventSetup();
+
+    await user.type(await screen.findByRole("textbox", { name: "Поиск по названию" }), "матр");
+    expect(queries).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: "Найти" }));
+    await user.click(screen.getByRole("button", { name: /^Название/ }));
+    const next = screen.getAllByRole("button", { name: "Вперёд" })[0];
+    await user.click(next);
+    await user.click(await screen.findByRole("button", { name: "Изменить оценку фильма «Матрица»" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Изменить оценку фильма" }));
+    await user.click(await dialog.findByRole("button", { name: "Удалить оценку" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Закрыть" }));
+
+    expect(await screen.findByText("Страница 1 из 1")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Матрица" })).not.toBeInTheDocument();
+    expect(new URLSearchParams(queries.at(-1)).get("q")).toBe("матр");
+    expect(new URLSearchParams(queries.at(-1)).get("sort")).toBe("title_asc");
+  });
+
+  it("can retry the ratings list and shows an empty search without hiding the toolbar", async () => {
+    const storage = signedInStorage();
+    storage.set(MOCK_STORAGE_KEYS.ratings, JSON.stringify({ movie_fan_42: { 603: 8 } }));
+    storage.set(MOCK_STORAGE_KEYS.listScenario, "error");
+    const { user } = await openProfile(storage, "/profile?tab=ratings");
+    const retry = await screen.findByRole("button", { name: "Повторить загрузку списка" });
+
+    storage.remove(MOCK_STORAGE_KEYS.listScenario);
+    await user.click(retry);
+    expect(await screen.findByRole("link", { name: "Матрица" })).toBeVisible();
+
+    const search = screen.getByRole("textbox", { name: "Поиск по названию" });
+    await user.type(search, "несуществующий фильм{Enter}");
+    expect(await screen.findByRole("heading", { name: "Ничего не найдено" })).toBeVisible();
+    expect(search).toBeVisible();
   });
 
   it("scrolls to the list when paging and keeps the applied query across tabs", async () => {

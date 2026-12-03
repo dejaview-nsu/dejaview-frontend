@@ -1,15 +1,14 @@
 import { useUnit } from "effector-react";
-import { Star } from "lucide-react";
-import { useState } from "react";
+import { Star, X } from "lucide-react";
 import { Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
 
-import { cn } from "@/shared/lib/cn";
-import { formatRating } from "@/shared/lib/format";
+import { MoviePoster } from "@/entities/movie";
+
 import { Alert, Button } from "@/shared/ui";
 
 import { $$movieRating } from "../model/editor";
-
-const scores = Array.from({ length: 10 }, (_, index) => index + 1);
+import { MovieRatingScale } from "./rating-scale";
+import { MovieRatingSummary } from "./rating-summary";
 
 export const MovieRatingEditor = () => {
   const { target, rating, error, loading, saving, needsRead, close, retry, select } = useUnit({
@@ -23,92 +22,71 @@ export const MovieRatingEditor = () => {
     retry: $$movieRating.inputs.retried,
     select: $$movieRating.inputs.scoreSelected,
   });
-  const [preview, setPreview] = useState<number | null>(null);
-
-  const personal = rating?.state.user_rating ?? null;
-  const average = rating?.movie.average_rating ?? null;
-  const displayed = preview ?? personal ?? average;
-  const canRate = rating !== null && !loading && !saving && !needsRead;
+  const personal = rating ? rating.state.user_rating : (target?.score ?? null);
+  const { movie } = rating ?? {};
 
   return (
     <ModalOverlay
       isOpen={target !== null}
       isDismissable
       onOpenChange={(open) => {
-        if (!open) {
-          setPreview(null);
-          close();
-        }
+        if (!open) close();
       }}
       className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-header/60 p-4 font-body"
     >
-      <Modal className="w-full max-w-lg border-2 border-border-strong bg-card text-ink shadow-hard-xl outline-none">
+      <Modal className="w-full max-w-140 border-2 border-border-strong bg-card text-ink shadow-hard-xl outline-none">
         <Dialog className="flex flex-col gap-5 p-4 outline-none sm:p-6">
-          <div className="flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-2">
             <Heading slot="title" className="font-heading text-mobile-heading-2 font-bold">
-              Оценка фильма
+              {personal === null ? "Оценить фильм" : "Изменить оценку фильма"}
             </Heading>
-            <p className="wrap-anywhere">{target?.title}</p>
+            <Button
+              variant="brand-control"
+              className="size-11 shrink-0 text-ink hover:text-link"
+              aria-label="Закрыть"
+              onPress={() => close()}
+            >
+              <X size={20} aria-hidden="true" />
+            </Button>
+          </div>
+
+          <div className="flex items-center gap-4 border-b-2 border-dashed border-divider pb-5">
+            {movie && (
+              <div className="w-18 shrink-0">
+                <MoviePoster url={movie.poster_url} title={movie.title} variant="thumbnail" />
+              </div>
+            )}
+            <div className="flex min-w-0 flex-col gap-2">
+              <p className="wrap-anywhere font-heading text-mobile-heading-3 font-bold">{target?.title}</p>
+              {movie && (
+                <>
+                  <p className="wrap-anywhere text-sm text-muted">
+                    {[movie.original_title, movie.year].filter((value) => value !== null).join(", ")}
+                  </p>
+                  <MovieRatingSummary average={movie.average_rating} count={movie.ratings_count} compact />
+                </>
+              )}
+            </div>
           </div>
 
           {error && <Alert tone="error">{error}</Alert>}
-          {(loading || saving) && <p role="status">{saving ? "Обновляем оценку…" : "Загружаем оценки…"}</p>}
-
-          {rating && (
-            <div className="flex flex-col gap-3">
-              <p aria-live="polite">
-                Общая оценка: {formatRating(average)} · Количество оценок: {rating.movie.ratings_count}
-                {personal !== null && <span className="block">Ваша оценка: {personal}</span>}
-              </p>
-              <div role="group" aria-label="Шкала оценки от 1 до 10" className="grid grid-cols-5 gap-1 sm:grid-cols-10">
-                {scores.map((score) => (
-                  <Button
-                    key={score}
-                    variant="brand-control"
-                    className={cn(
-                      "min-h-11 border border-border-strong focus-visible:ring-inset",
-                      displayed !== null && score <= Math.round(displayed)
-                        ? "bg-brand-brown text-brand-gold"
-                        : "bg-page text-ink",
-                    )}
-                    aria-label={`Оценка ${score} из 10`}
-                    aria-pressed={personal === score}
-                    isDisabled={!canRate}
-                    onHoverStart={() => setPreview(score)}
-                    onHoverEnd={() => setPreview(null)}
-                    onPress={() => {
-                      setPreview(null);
-                      select(score);
-                    }}
-                  >
-                    {score}
-                  </Button>
-                ))}
-              </div>
-              {personal !== null && (
-                <Button variant="brand-danger" isDisabled={!canRate} onPress={() => select(null)}>
-                  Удалить оценку
-                </Button>
-              )}
-            </div>
+          {loading && <p role="status">Загружаем оценки…</p>}
+          {movie && (
+            <MovieRatingScale
+              key={movie.movie_id}
+              personal={personal}
+              average={movie.average_rating}
+              pending={saving}
+              disabled={loading || needsRead}
+              onSelect={select}
+            />
           )}
 
-          <div className="flex flex-wrap justify-end gap-3">
-            {error && (rating === null || needsRead) && (
-              <Button variant="brand" isDisabled={loading || saving} onPress={() => retry()}>
-                Повторить загрузку
-              </Button>
-            )}
-            <Button
-              variant="brand-secondary"
-              onPress={() => {
-                setPreview(null);
-                close();
-              }}
-            >
-              Закрыть
+          {error && (rating === null || needsRead) && (
+            <Button variant="brand" className="self-end" isDisabled={loading || saving} onPress={() => retry()}>
+              Повторить загрузку
             </Button>
-          </div>
+          )}
         </Dialog>
       </Modal>
     </ModalOverlay>
@@ -119,10 +97,12 @@ export const MovieRatingButton = ({
   movieId,
   title,
   score,
+  showIcon = true,
 }: {
   movieId: number;
   title: string;
   score: number | null;
+  showIcon?: boolean;
 }) => {
   const open = useUnit($$movieRating.inputs.opened);
   const label = score === null ? "Оценить" : "Изменить";
@@ -132,9 +112,9 @@ export const MovieRatingButton = ({
       variant="brand-control"
       className="min-h-11 w-full border-2 border-border-strong bg-card px-2 text-ink hover:bg-hover"
       aria-label={score === null ? `Оценить фильм «${title}»` : `Изменить оценку фильма «${title}»`}
-      onPress={() => open({ movieId: String(movieId), title })}
+      onPress={() => open({ movieId: String(movieId), title, score })}
     >
-      <Star size={16} aria-hidden="true" />
+      {showIcon && <Star size={16} aria-hidden="true" />}
       {label}
     </Button>
   );

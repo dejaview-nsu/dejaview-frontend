@@ -4,7 +4,7 @@ import type { ListTypePath, UserListMovie, UserMovieState } from "../generated";
 import { TransportError } from "../transport/errors";
 import { COMMON_ERRORS } from "./fixtures";
 import { findMockMovie } from "./movies";
-import { movieRatingSummary, readUserRatings } from "./ratings";
+import { movieRatingSummary, readUserRatingRecords } from "./ratings";
 import { clearMockSession, getMockUsername, hasMockSession } from "./session";
 import { MOCK_STORAGE_KEYS, type MockStorage } from "./storage";
 import { type MockHandler, mockResponse, wait } from "./utils";
@@ -124,7 +124,7 @@ export const userMovieLists: MockHandler = async ({ request, storage, delays }) 
   const url = new URL(request.path, "http://localhost");
   const parts = url.pathname.split("/");
   const lists = readMockLists(storage);
-  const ratings = readUserRatings(storage);
+  const ratings = readUserRatingRecords(storage);
 
   if (parts[3] === "movies") {
     if (!isMovieId(parts[4])) return notFound();
@@ -133,7 +133,7 @@ export const userMovieLists: MockHandler = async ({ request, storage, delays }) 
     const state: UserMovieState = {
       want_to_watch: lists.want_to_watch.includes(movieId),
       watched: lists.watched.includes(movieId),
-      user_rating: ratings[movieId] ?? null,
+      user_rating: ratings[movieId]?.score ?? null,
     };
 
     return mockResponse(200, state);
@@ -141,7 +141,8 @@ export const userMovieLists: MockHandler = async ({ request, storage, delays }) 
 
   const listType = parts[4];
 
-  if (!isListType(listType)) return invalid("list_type");
+  const ratedList = parts[3] === "ratings";
+  if (!ratedList && !isListType(listType)) return invalid("list_type");
 
   if (request.method === "GET") {
     const sort = url.searchParams.get("sort") ?? "newest";
@@ -151,8 +152,13 @@ export const userMovieLists: MockHandler = async ({ request, storage, delays }) 
     if (!isMovieId(page)) return invalid("page");
 
     const query = (url.searchParams.get("q") ?? "").trim().toLocaleLowerCase("ru");
-    const movies = lists[listType]
-      .map((movieId) => toListMovie(movieId, storage, ratings[movieId] ?? null))
+    const ids = ratedList
+      ? Object.keys(ratings)
+          .map(Number)
+          .sort((a, b) => ratings[a].createdAt - ratings[b].createdAt)
+      : lists[listType as ListTypePath];
+    const movies = ids
+      .map((movieId) => toListMovie(movieId, storage, ratings[movieId]?.score ?? null))
       .filter((movie): movie is UserListMovie => movie !== null && movie.title.toLocaleLowerCase("ru").includes(query));
 
     if (sort !== "oldest") movies.reverse();
@@ -181,6 +187,7 @@ export const userMovieLists: MockHandler = async ({ request, storage, delays }) 
     });
   }
 
+  if (!isListType(listType)) return invalid("list_type");
   if (!isMovieId(parts[5])) return notFound();
 
   const movieId = Number(parts[5]);

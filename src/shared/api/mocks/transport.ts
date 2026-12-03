@@ -29,6 +29,7 @@ export const createMockTransport =
       handler = movieRating;
     if (
       (request.method === "GET" && /^\/users\/me\/(?:movies|lists)\/[^/?]+(?:\?|$)/.test(request.path)) ||
+      (request.method === "GET" && /^\/users\/me\/ratings(?:\?|$)/.test(request.path)) ||
       ((request.method === "PUT" || request.method === "DELETE") &&
         /^\/users\/me\/lists\/[^/?]+\/[^/?]+$/.test(request.path))
     )

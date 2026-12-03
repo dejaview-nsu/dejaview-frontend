@@ -5,7 +5,12 @@ import { MOCK_STORAGE_KEYS, type MockStorage } from "./storage";
 
 export const ratingScore = z.number().int().min(1).max(10);
 
-const storedRatings = z.record(z.string(), z.record(z.string(), ratingScore));
+const storedRating = z.union([
+  ratingScore.transform((score) => ({ score, createdAt: 0 })),
+  z.object({ score: ratingScore, createdAt: z.number().int().nonnegative() }),
+]);
+
+const storedRatings = z.record(z.string(), z.record(z.string(), storedRating));
 
 const readRatings = (storage: MockStorage) => {
   try {
@@ -15,7 +20,10 @@ const readRatings = (storage: MockStorage) => {
   }
 };
 
-export const readUserRatings = (storage: MockStorage) => readRatings(storage)[getMockUsername(storage)] ?? {};
+export const readUserRatingRecords = (storage: MockStorage) => readRatings(storage)[getMockUsername(storage)] ?? {};
+
+export const readUserRatings = (storage: MockStorage): Record<string, number> =>
+  Object.fromEntries(Object.entries(readUserRatingRecords(storage)).map(([id, rating]) => [id, rating.score]));
 
 export const saveMockRating = (storage: MockStorage, movieId: number, score: number | null) => {
   const all = readRatings(storage);
@@ -23,14 +31,14 @@ export const saveMockRating = (storage: MockStorage, movieId: number, score: num
   const scores = { ...all[username] };
 
   if (score === null) delete scores[movieId];
-  else scores[movieId] = score;
+  else scores[movieId] = { score, createdAt: scores[movieId]?.createdAt ?? Date.now() };
 
   storage.set(MOCK_STORAGE_KEYS.ratings, JSON.stringify({ ...all, [username]: scores }));
 };
 
 export const movieRatingSummary = (storage: MockStorage, movieId: number) => {
   const scores = Object.values(readRatings(storage)).flatMap((ratings) => {
-    const score = ratings[movieId];
+    const score = ratings[movieId]?.score;
     return score === undefined ? [] : [score];
   });
   const demo = storage.get(MOCK_STORAGE_KEYS.listScenario) === "demo" && movieId !== 1000001;

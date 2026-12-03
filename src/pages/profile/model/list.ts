@@ -245,8 +245,24 @@ export const createProfileListFactory = createFactory(() => {
     target: loadStarted,
   });
 
-  sample({
+  const ratingRemoved = sample({
     clock: ratingChanged,
+    source: $query,
+    filter: (query, { score }) => query?.list === "ratings" && score === null,
+    fn: (_, { movieId }) => ({ list: "ratings" as const, movieId: Number(movieId), reconcile: true }),
+  });
+
+  sample({ clock: ratingRemoved, target: movieRemoved });
+
+  const ratingRefreshed = sample({
+    clock: ratingChanged,
+    source: $query,
+    filter: (query, { score }) => query !== null && (query.list !== "ratings" || score !== null),
+    fn: (_, change) => change,
+  });
+
+  sample({
+    clock: ratingRefreshed,
     source: $movies,
     fn: (movies, { movieId, score }) =>
       movies.map((movie) => (String(movie.movie_id) === movieId ? { ...movie, user_rating: score } : movie)),
@@ -254,13 +270,13 @@ export const createProfileListFactory = createFactory(() => {
   });
 
   sample({
-    clock: ratingChanged,
+    clock: ratingRefreshed,
     source: { query: $query, revision: $revision, fullTotal: $fullTotal, status: $status },
     filter: ({ query }) => query !== null,
     fn: ({ query, revision, fullTotal, status }) => ({
       query: query!,
       revision: revision + 1,
-      fullTotal,
+      fullTotal: query!.list === "ratings" ? null : fullTotal,
       silent: status === "ready",
     }),
     target: loadStarted,

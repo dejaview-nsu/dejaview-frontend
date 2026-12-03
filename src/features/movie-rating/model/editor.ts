@@ -9,7 +9,7 @@ import { isSessionError, sessionRequired, toApiError } from "@/shared/api";
 
 import { readRating, writeRating } from "../api/request";
 
-type Target = { movieId: string; title: string };
+type Target = { movieId: string; title: string; score?: number | null };
 type Write = { movieId: string; score: number | null; revision: number };
 type Rating = Awaited<ReturnType<typeof readRating>>;
 
@@ -19,6 +19,8 @@ export const createMovieRatingFactory = createFactory(
     const closed = createEvent();
     const retried = createEvent();
     const scoreSelected = createEvent<number | null>();
+    const submitted = createEvent<Omit<Write, "revision">>();
+    const refreshRequested = createEvent<Omit<Write, "revision">>();
     const readRequested = createEvent<Target>();
     const writeRequested = createEvent<Write>();
     const reset = createEvent();
@@ -93,20 +95,33 @@ export const createMovieRatingFactory = createFactory(
 
     sample({
       clock: scoreSelected,
-      source: { target: $target, rating: $rating, saving: $saving, needsRead: $needsRead, revision: $revision },
-      filter: ({ target, rating, saving, needsRead }, score) =>
-        target !== null &&
-        rating !== null &&
-        !saving &&
-        !needsRead &&
-        score !== rating.state.user_rating &&
-        (score === null || (Number.isInteger(score) && score >= 1 && score <= 10)),
-      fn: ({ target, revision }, score) => ({ movieId: target!.movieId, score, revision }),
-      target: writeRequested,
+      source: { target: $target, rating: $rating, needsRead: $needsRead },
+      filter: ({ target, rating, needsRead }, score) =>
+        target !== null && rating !== null && !needsRead && score !== rating.state.user_rating,
+      fn: ({ target }, score) => ({ movieId: target!.movieId, score }),
+      target: submitted,
     });
 
     sample({
-      clock: writeRequested,
+      clock: submitted,
+      source: { authenticated: $authenticated, pending: $pending, revision: $revision },
+      filter: ({ authenticated, pending }, { movieId, score }) =>
+        authenticated &&
+        !pending.includes(movieId) &&
+        (score === null || (Number.isInteger(score) && score >= 1 && score <= 10)),
+      fn: ({ revision }, request) => ({ ...request, revision }),
+      target: writeRequested,
+    });
+
+    const syncRetried = sample({
+      clock: refreshRequested,
+      source: { authenticated: $authenticated, pending: $pending, revision: $revision },
+      filter: ({ authenticated, pending }, { movieId }) => authenticated && !pending.includes(movieId),
+      fn: ({ revision }, request) => ({ ...request, revision }),
+    });
+
+    sample({
+      clock: [writeRequested, syncRetried],
       source: $pending,
       fn: (pending, { movieId }) => [...pending, movieId],
       target: $pending,
@@ -123,7 +138,7 @@ export const createMovieRatingFactory = createFactory(
       fn: (_, { params }) => params,
     });
 
-    sample({ clock: saved, target: sync.start });
+    sample({ clock: [saved, syncRetried], target: sync.start });
 
     const writeFailed = sample({
       clock: write.finished.failure,
@@ -201,7 +216,7 @@ export const createMovieRatingFactory = createFactory(
     });
 
     return {
-      inputs: { opened, closed, retried, scoreSelected },
+      inputs: { opened, closed, retried, scoreSelected, submitted, refreshRequested },
       outputs: {
         $target: readonly($target),
         $rating: readonly($rating),
@@ -209,8 +224,11 @@ export const createMovieRatingFactory = createFactory(
         $needsRead: readonly($needsRead),
         $loading: read.$pending,
         $saving,
+        $pendingMovieIds: readonly($pending),
         saved,
         updated,
+        writeFailed,
+        syncFailed,
       },
       __: { read, write, sync },
     };
