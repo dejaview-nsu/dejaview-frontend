@@ -194,19 +194,16 @@ describe("profile features that are not ready yet", () => {
     expect(paths.filter((path) => path.startsWith("/users/me/lists"))).toHaveLength(1);
   });
 
-  it.each([["Изменить имя"], ["Изменить фото"], ["Удалить профиль"]])(
-    "shows «Скоро будет готово» for «%s»",
-    async (name) => {
-      const { user } = await openProfile(signedInStorage());
+  it.each([["Изменить имя"], ["Удалить профиль"]])("shows «Скоро будет готово» for «%s»", async (name) => {
+    const { user } = await openProfile(signedInStorage());
 
-      await screen.findByRole("heading", { level: 1, name: "movie_fan_42" });
-      await user.click(screen.getByRole("button", { name }));
+    await screen.findByRole("heading", { level: 1, name: "movie_fan_42" });
+    await user.click(screen.getByRole("button", { name }));
 
-      expect(await screen.findByRole("status")).toHaveTextContent("Скоро будет готово");
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
-    },
-  );
+    expect(await screen.findByRole("status")).toHaveTextContent("Скоро будет готово");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
 
   it("shows the delete photo button only when the account has a photo", async () => {
     const storage = signedInStorage();
@@ -219,7 +216,9 @@ describe("profile features that are not ready yet", () => {
 
     await user.click(screen.getByRole("button", { name: "Удалить фото" }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent("Скоро будет готово");
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Удалить фото" })).not.toBeInTheDocument());
+    expect(screen.queryByRole("img", { name: "Фото профиля movie_fan_42" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Изменить фото" })).toBeEnabled();
   });
 
   it("shows the photo overlay on mouse hover and keyboard focus, but not on touch", async () => {
@@ -233,7 +232,9 @@ describe("profile features that are not ready yet", () => {
     const avatar = change.parentElement as HTMLElement;
 
     expect(change).toHaveClass("opacity-0", "group-data-[hovered]:opacity-100", "data-[focus-visible]:opacity-100");
-    expect(screen.getByRole("button", { name: "Удалить фото" })).toHaveClass("md:group-data-[hovered]:opacity-100");
+    expect(screen.getByRole("button", { name: "Удалить фото" })).toHaveClass(
+      "[@media(hover:hover)]:group-data-[hovered]:opacity-100",
+    );
     expect(avatar).not.toHaveAttribute("data-hovered");
 
     fireEvent.pointerEnter(avatar, { pointerType: "touch" });

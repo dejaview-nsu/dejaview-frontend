@@ -55,15 +55,20 @@ export const clearMockSession = (storage: MockStorage) => {
 
 export const hasMockPassword = (storage: MockStorage) => storage.get(MOCK_STORAGE_KEYS.sessionPasswordless) !== "true";
 
+export const avatarStorageKey = (username: string) =>
+  `${MOCK_STORAGE_KEYS.sessionAvatar}:${encodeURIComponent(username)}`;
+
 const sessionInfo = (storage: MockStorage) => {
   const session = createSessionInfo();
+  const username = getMockUsername(storage);
+  const avatar = storage.get(avatarStorageKey(username)) ?? storage.get(MOCK_STORAGE_KEYS.sessionAvatar);
 
   return {
     ...session,
     user: {
       ...session.user,
-      username: getMockUsername(storage),
-      avatar_url: storage.get(MOCK_STORAGE_KEYS.sessionAvatar),
+      username,
+      avatar_url: avatar || null,
       has_password: hasMockPassword(storage),
     },
   };

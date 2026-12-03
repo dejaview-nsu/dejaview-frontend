@@ -3,6 +3,7 @@ import { createEvent, sample } from "effector";
 
 import { createChangePasswordFactory } from "@/features/change-password";
 import { createListRemovalFactory } from "@/features/movie-lists";
+import { $$profileAvatar } from "@/features/profile-avatar";
 
 import { $$session, createAuthorizedRouteFactory } from "@/entities/session";
 
@@ -91,6 +92,7 @@ sample({
     $$listRemoval.inputs.reset,
     $$changePassword.inputs.reset,
     $$signOutDialog.inputs.closed,
+    $$profileAvatar.inputs.closed,
   ],
 });
 

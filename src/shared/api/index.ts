@@ -63,6 +63,8 @@ export {
   zUserMovieState,
   zUserProfile,
 } from "./generated/zod.gen";
+export type { DeleteUserAvatarData, PutUserAvatarData } from "./generated/avatar";
+export { zPutUserAvatarResponse } from "./generated/avatar/zod.gen";
 export { API_BASE_URL } from "./config";
 export type { ApiResponse, ErrorMessages } from "./parse-response";
 export {
