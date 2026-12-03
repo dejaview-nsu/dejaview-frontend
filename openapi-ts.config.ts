@@ -21,7 +21,8 @@ const dropInt64Format = (node: unknown): void => {
 
 export default defineConfig({
   input: process.env.OPENAPI_SPEC ?? "../dejaview-docs/api/openapi.yaml",
-  output: { path: "src/shared/api/generated" },
+  // The avatar client is generated separately from the same API specification.
+  output: { path: "src/shared/api/generated", clean: false },
   parser: { patch: { input: dropInt64Format } },
   plugins: ["@hey-api/typescript", "zod"],
 });
