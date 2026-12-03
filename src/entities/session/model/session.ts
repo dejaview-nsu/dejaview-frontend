@@ -53,6 +53,10 @@ export const createSessionFactory = createFactory(() => {
   const $isSigningOut = signOutMutation.$pending;
   const $canSignIn = combine($isSigningIn, $isSigningOut, (signingIn, signingOut) => !signingIn && !signingOut);
   const $canSignOut = combine($isAuthenticated, $isSigningOut, (authenticated, pending) => authenticated && !pending);
+  const $userKey = $user.map((user) => user?.username ?? null);
+  const sessionChanged = merge([$userKey.updates, sessionCreated, signInMutation.finished.success]).map(
+    () => undefined,
+  );
 
   concurrency(sessionQuery, { strategy: "TAKE_LATEST", abortAll: authCancelled });
 
@@ -237,6 +241,7 @@ export const createSessionFactory = createFactory(() => {
       $loginDialogPath: readonly($loginDialogPath),
       loginDialogDismissed: readonly(loginDialogDismissed),
       statusResolved: readonly(statusResolved),
+      sessionChanged,
       signOutFailed: readonly(signOutFailed),
     },
   };

@@ -1,8 +1,9 @@
 import { invoke } from "@withease/factories";
-import { createEvent, sample } from "effector";
+import { createEvent, createStore, sample } from "effector";
 
 import { createChangePasswordFactory } from "@/features/change-password";
-import { createListRemovalFactory } from "@/features/movie-lists";
+import { $$listRemoval, type ListRemoval } from "@/features/movie-lists";
+import { $$movieRating } from "@/features/movie-rating";
 
 import { $$session, createAuthorizedRouteFactory } from "@/entities/session";
 
@@ -22,7 +23,6 @@ export const $$profileLists = {
   want_to_watch: invoke(createProfileListFactory),
   watched: invoke(createProfileListFactory),
 };
-export const $$listRemoval = invoke(createListRemovalFactory);
 export const $$changePassword = invoke(createChangePasswordFactory, {
   $hasPassword: $$session.outputs.$user.map((user) => user?.has_password ?? true),
 });
@@ -34,6 +34,8 @@ export const $$signOutDialog = invoke(createSignOutDialogFactory, {
 
 const { readyRoute } = $$profile.outputs;
 
+const $pendingOnEntry = createStore<ListRemoval[]>([]);
+
 export const tabSelected = createEvent<ProfileTab>();
 export const comingSoonPressed = createEvent();
 
@@ -42,6 +44,26 @@ const $rawTab = router.$query.map((query) => query.tab ?? null);
 export const $tab = $rawTab.map(parseProfileTab);
 
 sample({ clock: readyRoute.opened, target: $$userProfile.inputs.opened });
+
+sample({ clock: readyRoute.opened, source: $$listRemoval.outputs.$pending, target: $pendingOnEntry });
+
+sample({ clock: [readyRoute.closed, $$session.outputs.sessionChanged], fn: () => [], target: $pendingOnEntry });
+
+const removalFinished = sample({
+  clock: $$listRemoval.outputs.removed,
+  source: $pendingOnEntry,
+  fn: (pending, removal) => ({
+    ...removal,
+    reconcile: pending.some(({ list, movieId }) => list === removal.list && movieId === removal.movieId),
+  }),
+});
+
+sample({
+  clock: [removalFinished, $$listRemoval.outputs.failed],
+  source: $pendingOnEntry,
+  fn: (pending, removal) => pending.filter(({ list, movieId }) => list !== removal.list || movieId !== removal.movieId),
+  target: $pendingOnEntry,
+});
 
 for (const list of LIST_TABS) {
   const $$list = $$profileLists[list];
@@ -56,14 +78,20 @@ for (const list of LIST_TABS) {
 
   sample({ clock: readyRoute.closed, target: $$list.inputs.closed });
 
+  sample({ clock: $$movieRating.outputs.saved, target: $$list.inputs.ratingChanged });
+
   sample({
-    clock: $$listRemoval.outputs.removed,
+    clock: removalFinished,
     filter: (removal) => removal.list === list,
     target: $$list.inputs.movieRemoved,
   });
 }
 
 sample({ clock: $tab, filter: (tab) => tab !== "security", target: $$changePassword.inputs.reset });
+
+sample({ clock: [$tab.updates, readyRoute.closed], target: $$movieRating.inputs.closed });
+
+sample({ clock: $$movieRating.outputs.saved, target: $$userProfile.inputs.refreshed });
 
 sample({
   clock: [readyRoute.opened, $rawTab],
@@ -86,12 +114,7 @@ sample({
 
 sample({
   clock: readyRoute.closed,
-  target: [
-    $$userProfile.inputs.closed,
-    $$listRemoval.inputs.reset,
-    $$changePassword.inputs.reset,
-    $$signOutDialog.inputs.closed,
-  ],
+  target: [$$userProfile.inputs.closed, $$changePassword.inputs.reset, $$signOutDialog.inputs.closed],
 });
 
 sample({

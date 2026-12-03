@@ -8,7 +8,7 @@ import { type ListTypePath, transportFx, type UserMovieState } from "@/shared/ap
 
 import { createControlledTransport, jsonResponse } from "../../controlled-transport";
 
-const empty = { want_to_watch: false, watched: false };
+const empty = { want_to_watch: false, watched: false, user_rating: null };
 const guest = { status: "guest", userKey: null } as const;
 const viewer = { status: "authenticated", userKey: "first_user" } as const;
 
@@ -43,6 +43,22 @@ const load = async (context: ReturnType<typeof setup>, membership: UserMovieStat
 };
 
 describe("movie list controls", () => {
+  it("keeps a confirmed score when an older membership request finishes", async () => {
+    const { $$model, scope, transport } = setup();
+    await allSettled($$model.inputs.sessionChanged, { scope, params: viewer });
+    const loading = allSettled($$model.inputs.opened, { scope, params: "157336" });
+    await transport.waitForCalls(1);
+
+    const rating = allSettled($$model.inputs.personalRatingUpdated, {
+      scope,
+      params: { movieId: "157336", score: 9 },
+    });
+    transport.current().resolve(jsonResponse(200, { ...empty, watched: true }));
+    await Promise.all([loading, rating]);
+
+    expect(scope.getState($$model.outputs.$state).membership).toEqual({ ...empty, watched: true, user_rating: 9 });
+  });
+
   it("does not request private state for guests and remembers an explicit add intent", async () => {
     const { $$model, scope, transport, intent, login } = setup();
     await allSettled($$model.inputs.opened, { scope, params: "157336" });
@@ -71,7 +87,11 @@ describe("movie list controls", () => {
       expect(scope.getState($$model.outputs.$state)).toMatchObject({ pending: true, canToggle: false });
       transport.current().resolve(jsonResponse(204, ""));
       await Promise.all([adding, duplicate]);
-      expect(scope.getState($$model.outputs.$state).membership).toEqual({ watched: true, want_to_watch: true });
+      expect(scope.getState($$model.outputs.$state).membership).toEqual({
+        watched: true,
+        want_to_watch: true,
+        user_rating: null,
+      });
 
       const removing = allSettled($$model.inputs.togglePressed, { scope, params: list });
       await transport.waitForCalls(3);
@@ -235,7 +255,7 @@ describe("movie list controls", () => {
     await transport.waitForCalls(2);
     expect(transport.calls[0].request.signal?.aborted).toBe(true);
     transport.calls[1].resolve(jsonResponse(200, empty));
-    transport.calls[0].resolve(jsonResponse(200, { watched: true, want_to_watch: true }));
+    transport.calls[0].resolve(jsonResponse(200, { watched: true, want_to_watch: true, user_rating: null }));
     await Promise.all([first, switching]);
     expect(scope.getState($$model.outputs.$state).membership).toEqual(empty);
   });

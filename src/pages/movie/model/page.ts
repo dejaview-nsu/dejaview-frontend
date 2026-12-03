@@ -1,7 +1,8 @@
 import { invoke } from "@withease/factories";
 import { sample } from "effector";
 
-import { $$movieListIntent, createMovieListsFactory } from "@/features/movie-lists";
+import { $$listRemoval, $$movieListIntent, createMovieListsFactory } from "@/features/movie-lists";
+import { $$movieRating } from "@/features/movie-rating";
 
 import { $$session } from "@/entities/session";
 
@@ -20,6 +21,28 @@ sample({
 });
 
 sample({ clock: routes.movie.closed, target: $$movie.inputs.closed });
+
+sample({ clock: [routes.movie.closed, routes.movie.updated], target: $$movieRating.inputs.closed });
+
+sample({
+  clock: $$listRemoval.outputs.removed,
+  fn: ({ movieId }) => String(movieId),
+  target: $$movieLists.inputs.membershipInvalidated,
+});
+
+sample({ clock: $$movieRating.outputs.saved, target: $$movieLists.inputs.personalRatingUpdated });
+
+sample({
+  clock: $$movieRating.outputs.updated,
+  fn: ({ movie }) => movie,
+  target: $$movie.inputs.ratingsUpdated,
+});
+
+sample({
+  clock: $$movieRating.outputs.updated,
+  fn: ({ movie, state }) => ({ movieId: String(movie.movie_id), score: state.user_rating }),
+  target: $$movieLists.inputs.personalRatingUpdated,
+});
 
 sample({
   clock: $$session.outputs.statusResolved,

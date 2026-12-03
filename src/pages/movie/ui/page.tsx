@@ -2,12 +2,15 @@ import { Link } from "@effector/router-react";
 import { useUnit } from "effector-react";
 import { ArrowLeft, Film } from "lucide-react";
 
+import { MovieRatingButton, MovieRatingEditor } from "@/features/movie-rating";
+
 import { MoviePoster } from "@/entities/movie";
 
+import { formatRating } from "@/shared/lib/format";
 import { backOrHomeRequested, routes } from "@/shared/routes";
 import { Button, buttonVariants, Panel } from "@/shared/ui";
 
-import { $$movie } from "../model/page";
+import { $$movie, $$movieLists } from "../model/page";
 import { MovieReviewAction } from "./movie-actions";
 import { MovieCast } from "./movie-cast";
 import { MovieDetails } from "./movie-details";
@@ -15,9 +18,10 @@ import { MovieReviews } from "./movie-reviews";
 import { MovieTrailer } from "./movie-trailer";
 
 export const MoviePage = () => {
-  const { movie, status, retryPressed, backPressed } = useUnit({
+  const { movie, status, movieState, retryPressed, backPressed } = useUnit({
     movie: $$movie.outputs.$movie,
     status: $$movie.outputs.$status,
+    movieState: $$movieLists.outputs.$state,
     retryPressed: $$movie.inputs.retryPressed,
     backPressed: backOrHomeRequested,
   });
@@ -76,7 +80,26 @@ export const MoviePage = () => {
               <MoviePoster key={movie.poster_url} url={movie.poster_url} title={movie.title} variant="detail" />
               <MovieTrailer />
             </div>
-            <MovieDetails movie={movie} />
+            <div className="flex min-w-0 flex-col gap-5">
+              <MovieDetails movie={movie} />
+              <div className="flex flex-col items-start gap-2 text-sm">
+                <p>
+                  Общая оценка: {formatRating(movie.average_rating)} · Количество оценок: {movie.ratings_count}
+                </p>
+                {movieState.authenticated && movieState.membership && (
+                  <>
+                    {movieState.membership.user_rating !== null && (
+                      <p>Ваша оценка: {movieState.membership.user_rating}</p>
+                    )}
+                    <MovieRatingButton
+                      movieId={movie.movie_id}
+                      title={movie.title}
+                      score={movieState.membership.user_rating}
+                    />
+                  </>
+                )}
+              </div>
+            </div>
           </div>
 
           <section
@@ -98,6 +121,7 @@ export const MoviePage = () => {
           <MovieReviews />
         </>
       )}
+      <MovieRatingEditor />
     </div>
   );
 };

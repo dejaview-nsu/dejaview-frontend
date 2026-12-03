@@ -1,9 +1,11 @@
 import { concurrency, createMutation } from "@farfetched/core";
-import { createFactory } from "@withease/factories";
+import { createFactory, invoke } from "@withease/factories";
 import { createEvent, createStore, sample } from "effector";
 import { readonly } from "patronum";
 
-import { type ApiError, type ListTypePath, toApiError } from "@/shared/api";
+import { $$session } from "@/entities/session";
+
+import { type ApiError, isSessionError, type ListTypePath, sessionRequired, toApiError } from "@/shared/api";
 
 import { changeMovieList } from "../api/request";
 
@@ -24,7 +26,7 @@ export const createListRemovalFactory = createFactory(() => {
   const removeMutation = createMutation({
     name: "movieLists.remove",
     handler: ({ list, movieId }: RemovalRequest) =>
-      changeMovieList({ movieId: String(movieId), list, selected: false, onUnauthorized: "login" }),
+      changeMovieList({ movieId: String(movieId), list, selected: false }),
   });
 
   const $revision = createStore(0);
@@ -72,6 +74,13 @@ export const createListRemovalFactory = createFactory(() => {
     target: $pending,
   });
 
+  sample({
+    clock: failed,
+    filter: ({ error }) => isSessionError(error),
+    fn: ({ error }) => error,
+    target: sessionRequired,
+  });
+
   sample({ clock: reset, source: $revision, fn: (revision) => revision + 1, target: $revision });
 
   sample({ clock: reset, fn: () => [], target: $pending });
@@ -86,3 +95,7 @@ export const createListRemovalFactory = createFactory(() => {
     __: { removeMutation },
   };
 });
+
+export const $$listRemoval = invoke(createListRemovalFactory);
+
+sample({ clock: $$session.outputs.sessionChanged, target: $$listRemoval.inputs.reset });

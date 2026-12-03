@@ -4,7 +4,7 @@ import { PROFILE_TEXTS } from "../config";
 import { $$changePassword } from "../model";
 
 export const SecurityPanel = () => (
-  <section aria-labelledby="profile-security-title" className="flex flex-col gap-5">
+  <section aria-labelledby="profile-security-title" className="flex flex-col gap-4">
     <h2 id="profile-security-title" className="font-heading text-mobile-heading-3 font-bold md:text-heading-3">
       {PROFILE_TEXTS.securityTitle}
     </h2>

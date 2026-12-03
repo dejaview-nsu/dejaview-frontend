@@ -47,7 +47,7 @@ const signOutDialog = () => within(screen.getByRole("alertdialog", { name: "Вы
 afterEach(() => sessionStorage.clear());
 
 describe("profile sign out", () => {
-  it.each(["/profile", "/profile?tab=ratings", "/profile?tab=security"])(
+  it.each(["/profile", "/profile?tab=watched", "/profile?tab=ratings", "/profile?tab=reviews"])(
     "shows the bottom actions on %s",
     async (path) => {
       await openProfile(signedInStorage(), path);
@@ -56,6 +56,19 @@ describe("profile sign out", () => {
       expect(screen.getByRole("button", { name: "Удалить профиль" })).toBeInTheDocument();
     },
   );
+
+  it("omits profile actions on security and restores them on a list tab", async () => {
+    const { user } = await openProfile(signedInStorage(), "/profile?tab=security");
+
+    expect(await screen.findByRole("button", { name: "Сменить пароль" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Выйти из профиля" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Удалить профиль" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: "Хочу посмотреть" }));
+
+    expect(screen.getByRole("button", { name: "Выйти из профиля" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Удалить профиль" })).toBeVisible();
+  });
 
   it("asks for confirmation and keeps the user signed in on «Нет»", async () => {
     const { scope, user } = await openProfile(signedInStorage());

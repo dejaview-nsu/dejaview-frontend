@@ -10,7 +10,7 @@ import { countPages } from "../lib/pagination";
 
 type Status = "idle" | "loading" | "ready" | "failed";
 type Request = { query: ListQuery; revision: number; silent: boolean; fullTotal: number | null; resetTotal?: boolean };
-type Removal = { list: ListQuery["list"]; movieId: number };
+type Removal = { list: ListQuery["list"]; movieId: number; reconcile?: boolean };
 
 const isSameQuery = (left: ListQuery | null, right: ListQuery) =>
   left !== null &&
@@ -29,6 +29,7 @@ export const createProfileListFactory = createFactory(() => {
   const searchSubmitted = createEvent();
   const searchCleared = createEvent();
   const movieRemoved = createEvent<Removal>();
+  const ratingChanged = createEvent<{ movieId: string; score: number | null }>();
   const loadStarted = createEvent<Request>();
 
   const listMutation = createMutation({
@@ -205,12 +206,12 @@ export const createProfileListFactory = createFactory(() => {
       fullTotal: $fullTotal,
     },
     filter: ({ query }, { list }) => query?.list === list,
-    fn: ({ query, movies, total, status, pending, refreshFailed, revision, fullTotal }, { movieId }) => {
+    fn: ({ query, movies, total, status, pending, refreshFailed, revision, fullTotal }, { movieId, reconcile }) => {
       const current = query!;
       const remaining = movies.filter((movie) => movie.movie_id !== movieId);
       const visible = remaining.length !== movies.length;
       const nextTotal = visible ? total - 1 : total;
-      const knownTotal = fullTotal === null ? null : Math.max(0, fullTotal - 1);
+      const knownTotal = reconcile || fullTotal === null ? null : Math.max(0, fullTotal - 1);
       return {
         query: current,
         revision: revision + 1,
@@ -219,6 +220,7 @@ export const createProfileListFactory = createFactory(() => {
         total: nextTotal,
         fullTotal: knownTotal,
         complete:
+          !reconcile &&
           status === "ready" &&
           !pending &&
           !refreshFailed &&
@@ -243,6 +245,27 @@ export const createProfileListFactory = createFactory(() => {
     target: loadStarted,
   });
 
+  sample({
+    clock: ratingChanged,
+    source: $movies,
+    fn: (movies, { movieId, score }) =>
+      movies.map((movie) => (String(movie.movie_id) === movieId ? { ...movie, user_rating: score } : movie)),
+    target: $movies,
+  });
+
+  sample({
+    clock: ratingChanged,
+    source: { query: $query, revision: $revision, fullTotal: $fullTotal, status: $status },
+    filter: ({ query }) => query !== null,
+    fn: ({ query, revision, fullTotal, status }) => ({
+      query: query!,
+      revision: revision + 1,
+      fullTotal,
+      silent: status === "ready",
+    }),
+    target: loadStarted,
+  });
+
   sample({ clock: closed, source: $revision, fn: (revision) => revision + 1, target: $revision });
 
   sample({ clock: closed, fn: () => null, target: [$query, $fullTotal] });
@@ -259,6 +282,7 @@ export const createProfileListFactory = createFactory(() => {
       closed,
       retryPressed,
       movieRemoved,
+      ratingChanged,
       pageSelected,
       sortSelected,
       draftChanged,

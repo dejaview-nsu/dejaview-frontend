@@ -72,6 +72,103 @@ const movieTitles = () =>
 afterEach(() => sessionStorage.clear());
 
 describe("profile page", () => {
+  it("sets, changes and clears a rating without removing the film from either list", async () => {
+    const { user } = await openProfile(signedInStorage({ want_to_watch: [603], watched: [603] }));
+
+    await user.click(await screen.findByRole("button", { name: "Оценить фильм «Матрица»" }));
+    await user.click(await screen.findByRole("button", { name: "Оценка 9 из 10" }));
+
+    const editor = () => within(screen.getByRole("dialog", { name: "Оценка фильма" }));
+    await waitFor(() => {
+      expect(editor().getByText("Общая оценка: 9,0 · Количество оценок: 1")).toBeVisible();
+      expect(editor().getByText("Ваша оценка: 9")).toBeVisible();
+    });
+
+    await user.click(editor().getByRole("button", { name: "Закрыть" }));
+    await waitFor(() => expect(statValue("Оценок")).toHaveTextContent("1"));
+    await user.click(screen.getByRole("tab", { name: "Просмотрено" }));
+    await user.click(await screen.findByRole("button", { name: "Изменить оценку фильма «Матрица»" }));
+    await user.click(await screen.findByRole("button", { name: "Оценка 7 из 10" }));
+
+    await waitFor(() => expect(editor().getByText("Ваша оценка: 7")).toBeVisible());
+    await user.click(editor().getByRole("button", { name: "Закрыть" }));
+    await waitFor(() => expect(statValue("Средняя оценка")).toHaveTextContent("7,0"));
+    expect(statValue("Оценок")).toHaveTextContent("1");
+
+    await user.click(screen.getByRole("link", { name: "Матрица" }));
+    expect(await screen.findByText("Ваша оценка: 7")).toBeVisible();
+    await user.click(await screen.findByRole("button", { name: "Изменить оценку фильма «Матрица»" }));
+    await user.click(await screen.findByRole("button", { name: "Удалить оценку" }));
+
+    await waitFor(() => {
+      expect(editor().getByText("Общая оценка: – · Количество оценок: 0")).toBeVisible();
+      expect(editor().queryByRole("button", { name: "Удалить оценку" })).not.toBeInTheDocument();
+    });
+
+    await user.click(editor().getByRole("button", { name: "Закрыть" }));
+    await user.click(screen.getByRole("button", { name: /Меню пользователя/ }));
+    await user.click(screen.getByRole("menuitem", { name: "Профиль" }));
+    await user.click(screen.getByRole("tab", { name: "Просмотрено" }));
+    expect(await screen.findByRole("button", { name: "Оценить фильм «Матрица»" })).toBeVisible();
+    expect(statValue("Оценок")).toHaveTextContent("0");
+    expect(statValue("Просмотрено")).toHaveTextContent("1");
+    await user.click(screen.getByRole("tab", { name: "Хочу посмотреть" }));
+    expect(await screen.findByRole("button", { name: "Удалить «Матрица» из списка" })).toBeVisible();
+  });
+
+  it("preserves the previous rating and permits retry when the write fails", async () => {
+    const storage = signedInStorage({ want_to_watch: [603], watched: [] });
+    storage.set(MOCK_STORAGE_KEYS.ratings, JSON.stringify({ movie_fan_42: { 603: 6 } }));
+    storage.set(MOCK_STORAGE_KEYS.ratingScenario, "error");
+    const { user } = await openProfile(storage);
+
+    await user.click(await screen.findByRole("button", { name: "Изменить оценку фильма «Матрица»" }));
+    await user.click(await screen.findByRole("button", { name: "Оценка 10 из 10" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Оценка фильма" }));
+
+    expect(await dialog.findByRole("alert")).toBeVisible();
+    expect(dialog.getByText("Ваша оценка: 6")).toBeVisible();
+
+    storage.remove(MOCK_STORAGE_KEYS.ratingScenario);
+    await user.click(dialog.getByRole("button", { name: "Оценка 10 из 10" }));
+
+    expect(await dialog.findByText("Ваша оценка: 10")).toBeVisible();
+  });
+
+  it("retries the read after a saved rating without sending another write", async () => {
+    const storage = signedInStorage({ want_to_watch: [603], watched: [] });
+    const mock = createMockTransport({ storage, delays: NO_MOCK_DELAYS });
+    let writes = 0;
+    let failRead = false;
+    const transport: Transport = (request) => {
+      if (request.method === "PUT" && request.path === "/movies/603/rating") writes++;
+
+      if (failRead && writes > 0 && request.path === "/users/me/movies/603") {
+        return Promise.resolve(jsonResponse(500, { code: "INTERNAL_ERROR", message: "Ошибка", field: null }));
+      }
+
+      return mock(request);
+    };
+    const { scope } = await act(() => setupApiScope({ initialEntry: "/profile", transport }));
+    renderApp(scope);
+    const user = userEventSetup();
+
+    await user.click(await screen.findByRole("button", { name: "Оценить фильм «Матрица»" }));
+    const score = await screen.findByRole("button", { name: "Оценка 8 из 10" });
+    failRead = true;
+    await user.click(score);
+
+    const dialog = within(screen.getByRole("dialog", { name: "Оценка фильма" }));
+    expect(await dialog.findByRole("alert")).toHaveTextContent("Оценка сохранена");
+    expect(score).toBeDisabled();
+
+    failRead = false;
+    await user.click(dialog.getByRole("button", { name: "Повторить загрузку" }));
+
+    expect(await dialog.findByText("Ваша оценка: 8")).toBeVisible();
+    expect(writes).toBe(1);
+  });
+
   it("scrolls to the list when paging and keeps the applied query across tabs", async () => {
     const storage = signedInStorage();
     const mock = createMockTransport({ storage, delays: NO_MOCK_DELAYS });
@@ -318,7 +415,8 @@ describe("profile page", () => {
     expect(panel.getByText(/Общая оценка:/)).toHaveTextContent("Общая оценка: 6,3");
     expect(panel.getByText(/Ваша оценка:/)).toHaveTextContent("Ваша оценка: –");
     expect(panel.getByRole("button", { name: "Удалить «Матрица» из списка" })).toHaveTextContent("Удалить");
-    expect(panel.queryByRole("button", { name: /Оценить|Изменить/ })).not.toBeInTheDocument();
+    expect(panel.getByRole("button", { name: "Оценить фильм «Матрица»" })).toBeVisible();
+    expect(panel.queryByRole("button", { name: /Изменить оценку фильма/ })).not.toBeInTheDocument();
   });
 
   it.each([

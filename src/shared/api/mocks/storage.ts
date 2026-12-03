@@ -14,6 +14,8 @@ export const MOCK_STORAGE_KEYS = {
   authScenario: "dejaview:mocks:auth",
   movieScenario: "dejaview:mocks:movie",
   reviewScenario: "dejaview:mocks:reviews",
+  ratings: "dejaview:mocks:ratings",
+  ratingScenario: "dejaview:mocks:rating-scenario",
   lists: "dejaview:mocks:lists",
   listScenario: "dejaview:mocks:list-scenario",
   profileScenario: "dejaview:mocks:profile",

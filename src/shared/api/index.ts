@@ -38,6 +38,7 @@ export type {
   SearchErrorCode,
   SearchResponse,
   SessionInfo,
+  SetMovieRatingData,
   UserListMovie,
   UserListPage,
   UserMovieState,

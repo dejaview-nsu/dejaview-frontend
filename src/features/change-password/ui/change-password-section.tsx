@@ -122,14 +122,14 @@ export const ChangePasswordSection = ({ model }: { model: ChangePasswordModel })
 
       <section
         aria-labelledby="change-password-title"
-        className="border-2 border-border-strong bg-card p-5 shadow-hard md:p-6"
+        className="border-2 border-border-strong bg-card px-[23px] py-6 shadow-hard md:p-6"
       >
         {!isOpen ? (
           <div className="flex flex-col gap-5 md:flex-row md:items-center md:gap-4">
             <CardHeading requiresCurrent={requiresCurrent} isOpen={false} />
             <Button
               ref={openButtonRef}
-              variant="brand-secondary-small"
+              variant="brand-secondary"
               className="w-full shrink-0 md:w-auto"
               onPress={() => open()}
             >

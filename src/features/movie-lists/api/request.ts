@@ -1,12 +1,4 @@
-import { callApi, type ListTypePath, type UnauthorizedPolicy, zNoContent, zUserMovieState } from "@/shared/api";
-
-export const getMovieLists = (movieId: string) =>
-  callApi({
-    method: "GET",
-    path: `/users/me/movies/${movieId}`,
-    schema: zUserMovieState,
-    onUnauthorized: "guest",
-  });
+import { callApi, type ListTypePath, type UnauthorizedPolicy, zNoContent } from "@/shared/api";
 
 export const changeMovieList = ({
   movieId,

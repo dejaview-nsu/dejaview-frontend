@@ -1,6 +1,8 @@
 import type { ListMovieReviewsData, MovieCard, MovieReview } from "../generated";
 import { TransportError } from "../transport/errors";
-import { FOUND_RESULTS, TEXT_FOUND_RESULTS } from "./fixtures";
+import { COMMON_ERRORS, FOUND_RESULTS, TEXT_FOUND_RESULTS } from "./fixtures";
+import { movieRatingSummary, ratingScore, saveMockRating } from "./ratings";
+import { getMockUsername, hasMockSession } from "./session";
 import { MOCK_STORAGE_KEYS } from "./storage";
 import { type MockHandler, mockResponse, wait } from "./utils";
 
@@ -21,6 +23,8 @@ export const MOVIE_FIXTURE: MovieCard = {
   year: 2014,
   age_rating: "12+",
   poster_url: "https://image.tmdb.org/t/p/w500/gEU2QniE6E77NI6lCU6MxlNBvIx.jpg",
+  average_rating: null,
+  ratings_count: 0,
   runtime_min: 169,
   overview:
     "Когда засуха, пыльные бури и вымирание растений приводят человечество к продовольственному кризису, группа исследователей отправляется через червоточину в космосе искать планету, пригодную для жизни.",
@@ -55,6 +59,8 @@ export const EMPTY_MOVIE_FIXTURE: MovieCard = {
   year: null,
   age_rating: null,
   poster_url: null,
+  average_rating: null,
+  ratings_count: 0,
   runtime_min: null,
   overview: null,
   genres: [],
@@ -113,14 +119,38 @@ export const movieCard: MockHandler = async ({ request, storage, delays }) => {
       field: null,
     });
   if (scenario === "empty" || movieId === EMPTY_MOVIE_FIXTURE.movie_id)
-    return mockResponse(200, { ...EMPTY_MOVIE_FIXTURE, movie_id: movieId });
+    return mockResponse(200, { ...EMPTY_MOVIE_FIXTURE, movie_id: movieId, ...movieRatingSummary(storage, movieId) });
   if (scenario === "MOVIE_NOT_FOUND")
     return mockResponse(404, { code: "MOVIE_NOT_FOUND", message: "Фильм не найден", field: null });
   const movie = findMockMovie(movieId);
 
   return movie
-    ? mockResponse(200, movie)
+    ? mockResponse(200, { ...movie, ...movieRatingSummary(storage, movieId) })
     : mockResponse(404, { code: "MOVIE_NOT_FOUND", message: "Фильм не найден", field: null });
+};
+
+export const movieRating: MockHandler = async ({ request, storage, delays }) => {
+  const authenticated = hasMockSession(storage);
+  const username = getMockUsername(storage);
+  await wait(delays.jsonMs, request.signal);
+
+  if (!authenticated || !hasMockSession(storage) || getMockUsername(storage) !== username)
+    return mockResponse(401, COMMON_ERRORS.SESSION_REQUIRED);
+
+  if (storage.get(MOCK_STORAGE_KEYS.ratingScenario) === "error") return mockResponse(500, COMMON_ERRORS.INTERNAL_ERROR);
+
+  const movieId = Number(request.path.split("/")[2]);
+  const score = ratingScore.safeParse((request.body as { score?: unknown } | undefined)?.score);
+
+  if (request.method === "PUT" && !score.success)
+    return mockResponse(400, { code: "INVALID_PARAMETER", message: "Оценка должна быть от 1 до 10", field: "score" });
+
+  if (!findMockMovie(movieId))
+    return mockResponse(404, { code: "MOVIE_NOT_FOUND", message: "Фильм не найден", field: null });
+
+  saveMockRating(storage, movieId, request.method === "PUT" ? score.data! : null);
+
+  return mockResponse(204);
 };
 
 type ReviewSort = NonNullable<NonNullable<ListMovieReviewsData["query"]>["sort"]>;

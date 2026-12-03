@@ -192,7 +192,7 @@ describe("movie page", () => {
         jsonResponse(
           200,
           path.startsWith("/users/me/movies/")
-            ? { want_to_watch: false, watched: false }
+            ? { want_to_watch: false, watched: false, user_rating: null }
             : path.includes("/reviews")
               ? { reviews: [], has_more: false }
               : EMPTY_MOVIE_FIXTURE,
