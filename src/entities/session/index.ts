@@ -14,3 +14,4 @@ export {
   type SessionUser,
 } from "./api";
 export { getLoginErrorMessages, type LoginFieldError, normalizeLogin, validateLogin } from "./lib";
+export { USERNAME_TAKEN_MESSAGE, validateUsername } from "./lib/username";
