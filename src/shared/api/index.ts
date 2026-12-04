@@ -53,7 +53,6 @@ export {
   zAuthOidcPending,
   zAuthOidcProvider,
   zAuthPassword,
-  zAuthUsername,
   zMovieCard,
   zMovieReviewsPage,
   zSearchResponse,
@@ -63,6 +62,8 @@ export {
   zUserMovieState,
   zUserProfile,
 } from "./generated/zod.gen";
+export type { ChangeUsernameData } from "./generated/username";
+export { zAuthUsername, zChangeUsernameBody, zChangeUsernameResponse } from "./generated/username/zod.gen";
 export { API_BASE_URL } from "./config";
 export type { ApiResponse, ErrorMessages } from "./parse-response";
 export {

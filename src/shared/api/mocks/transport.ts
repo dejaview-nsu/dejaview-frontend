@@ -6,6 +6,7 @@ import { userProfile } from "./profile";
 import { createSearchHandler } from "./search";
 import type { MockStorage } from "./storage";
 import { textSearch } from "./text-search";
+import { updateMockUsername } from "./username";
 import { type MockDelays, type MockHandler, mockNotFound } from "./utils";
 
 const ROUTES: Record<string, MockHandler> = {
@@ -15,6 +16,7 @@ const ROUTES: Record<string, MockHandler> = {
   "POST /search/video": createSearchHandler("video"),
   "POST /search/text": textSearch,
   "GET /users/me": userProfile,
+  "PUT /users/me/username": updateMockUsername,
 };
 
 export const createMockTransport =

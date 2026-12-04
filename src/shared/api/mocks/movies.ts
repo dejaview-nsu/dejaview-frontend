@@ -1,6 +1,7 @@
 import type { ListMovieReviewsData, MovieCard, MovieReview } from "../generated";
 import { TransportError } from "../transport/errors";
 import { FOUND_RESULTS, TEXT_FOUND_RESULTS } from "./fixtures";
+import { getMockAccountUsername } from "./session";
 import { MOCK_STORAGE_KEYS } from "./storage";
 import { type MockHandler, mockResponse, wait } from "./utils";
 
@@ -151,7 +152,10 @@ export const movieReviews: MockHandler = async ({ request, storage, delays }) =>
   });
 
   return mockResponse(200, {
-    reviews: reviews.slice((page - 1) * 10, page * 10),
+    reviews: reviews.slice((page - 1) * 10, page * 10).map((review) => ({
+      ...review,
+      username: review.username === null ? null : getMockAccountUsername(storage, `kinoman_${review.review_id}`),
+    })),
     has_more: page * 10 < reviews.length,
   });
 };

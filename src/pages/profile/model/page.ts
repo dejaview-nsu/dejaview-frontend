@@ -2,6 +2,7 @@ import { invoke } from "@withease/factories";
 import { createEvent, sample } from "effector";
 
 import { createChangePasswordFactory } from "@/features/change-password";
+import { $$changeUsername } from "@/features/change-username";
 import { createListRemovalFactory } from "@/features/movie-lists";
 
 import { $$session, createAuthorizedRouteFactory } from "@/entities/session";
@@ -90,6 +91,7 @@ sample({
     $$userProfile.inputs.closed,
     $$listRemoval.inputs.reset,
     $$changePassword.inputs.reset,
+    $$changeUsername.inputs.closed,
     $$signOutDialog.inputs.closed,
   ],
 });
@@ -108,6 +110,8 @@ sample({
 });
 
 sample({ clock: $$changePassword.outputs.succeeded, target: $$session.inputs.passwordSet });
+
+sample({ clock: $$session.outputs.usernameUpdated, target: $$userProfile.inputs.refreshed });
 
 sample({
   clock: comingSoonPressed,

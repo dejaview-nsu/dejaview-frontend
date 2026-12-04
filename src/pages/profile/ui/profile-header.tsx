@@ -1,7 +1,9 @@
 import { useUnit } from "effector-react";
-import { Camera, CircleAlert, Pencil, User, X } from "lucide-react";
+import { Camera, CircleAlert, User, X } from "lucide-react";
 import { type PointerEvent, useState } from "react";
 import { Button as AriaButton } from "react-aria-components";
+
+import { ChangeUsernameDialog } from "@/features/change-username";
 
 import { $$session } from "@/entities/session";
 
@@ -98,7 +100,7 @@ export const ProfileHeader = () => {
     showComingSoon: comingSoonPressed,
   });
 
-  const username = profile?.username ?? user?.username ?? "";
+  const username = user?.username ?? profile?.username ?? "";
 
   return (
     <section className="flex flex-col">
@@ -136,17 +138,11 @@ export const ProfileHeader = () => {
               <div className="flex min-w-0 items-center gap-2">
                 <h1
                   className="truncate font-heading text-mobile-heading-1 font-extrabold md:text-heading-1"
-                  title={profile.username}
+                  title={username}
                 >
-                  {profile.username}
+                  {username}
                 </h1>
-                <AriaButton
-                  aria-label={PROFILE_TEXTS.editName}
-                  onPress={() => showComingSoon()}
-                  className="flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center text-link outline-link hover:opacity-70 data-[focus-visible]:outline-2"
-                >
-                  <Pencil className="size-6 md:size-7" strokeWidth={1.75} aria-hidden="true" />
-                </AriaButton>
+                <ChangeUsernameDialog triggerLabel={PROFILE_TEXTS.editName} />
               </div>
               <p className="flex flex-col gap-1 text-sm leading-normal text-muted md:flex-row md:gap-0">
                 <span>

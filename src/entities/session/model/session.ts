@@ -29,6 +29,7 @@ export const createSessionFactory = createFactory(() => {
   const signOutStarted = createEvent<SignOutErrorDisplay>();
   const signOutFailed = createEvent<ApiError>();
   const passwordSet = createEvent();
+  const usernameSaved = createEvent<string>();
   const signOutCompleted = createEvent();
   const sessionCreated = createEvent<SessionInfo>();
   const sessionInvalidated = createEvent();
@@ -53,6 +54,27 @@ export const createSessionFactory = createFactory(() => {
   const $isSigningOut = signOutMutation.$pending;
   const $canSignIn = combine($isSigningIn, $isSigningOut, (signingIn, signingOut) => !signingIn && !signingOut);
   const $canSignOut = combine($isAuthenticated, $isSigningOut, (authenticated, pending) => authenticated && !pending);
+  const $canUpdateUser = combine(
+    $isAuthenticated,
+    $canSignIn,
+    sessionQuery.$pending,
+    (authenticated, canSignIn, checking) => authenticated && canSignIn && !checking,
+  );
+  const sessionCleared = sample({ clock: statusResolved, filter: (status) => status === "guest" });
+  const sessionReplaced = merge([sessionCheckRequested, sessionCreated, signInStarted, signOutStarted, sessionCleared]);
+
+  const usernameUpdated = sample({
+    clock: usernameSaved,
+    filter: $canUpdateUser,
+  });
+
+  sample({
+    clock: usernameUpdated,
+    source: $user,
+    filter: (user) => user !== null,
+    fn: (user, username) => ({ ...user!, username }),
+    target: $user,
+  });
 
   concurrency(sessionQuery, { strategy: "TAKE_LATEST", abortAll: authCancelled });
 
@@ -220,6 +242,7 @@ export const createSessionFactory = createFactory(() => {
       signedOut,
       signOutRequested,
       passwordSet,
+      usernameSaved,
       sessionCreated,
       sessionInvalidated,
       loginRequired,
@@ -229,6 +252,7 @@ export const createSessionFactory = createFactory(() => {
     outputs: {
       $status: readonly($status),
       $user: readonly($user),
+      $canUpdateUser,
       $isAuthenticated,
       $isSigningIn: readonly($isSigningIn),
       $isSigningOut: readonly($isSigningOut),
@@ -237,6 +261,8 @@ export const createSessionFactory = createFactory(() => {
       $loginDialogPath: readonly($loginDialogPath),
       loginDialogDismissed: readonly(loginDialogDismissed),
       statusResolved: readonly(statusResolved),
+      usernameUpdated: readonly(usernameUpdated),
+      sessionReplaced: readonly(sessionReplaced),
       signOutFailed: readonly(signOutFailed),
     },
   };

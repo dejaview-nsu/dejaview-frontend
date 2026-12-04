@@ -1,4 +1,6 @@
-import { type ApiError, type AuthRegisterRequest, zAuthEmail, zAuthPassword, zAuthUsername } from "@/shared/api";
+import { validateUsername } from "@/entities/session";
+
+import { type ApiError, type AuthRegisterRequest, zAuthEmail, zAuthPassword } from "@/shared/api";
 import {
   checkPasswordRules,
   PASSWORD_MAX_LENGTH,
@@ -10,6 +12,7 @@ import {
 import { REGISTER_MESSAGES, REGISTER_SERVER_MESSAGES } from "./messages";
 
 export { PASSWORD_MAX_LENGTH, type PasswordRuleState };
+export { validateUsername };
 
 export const REGISTER_FIELDS = ["username", "email", "birthYear", "password", "passwordConfirmation"] as const;
 
@@ -48,18 +51,6 @@ export type PasswordRuleId = (typeof passwordRules)[number]["id"];
 export const checkPassword = (value: string) => checkPasswordRules(passwordRules, value, { showFailures: true });
 
 const fail = (message: string | null): FieldError => ({ message });
-
-export const validateUsername = (value: string): FieldError | null => {
-  if (value.length === 0) return fail(REGISTER_MESSAGES.usernameRequired);
-
-  if (value.length < 3) return fail(REGISTER_MESSAGES.usernameTooShort);
-
-  if (value.length > 30) return fail(REGISTER_MESSAGES.usernameTooLong);
-
-  if (!zAuthUsername.safeParse(value).success) return fail(REGISTER_MESSAGES.usernameInvalid);
-
-  return null;
-};
 
 export const validateEmail = (value: string): FieldError | null => {
   const email = value.trim();
