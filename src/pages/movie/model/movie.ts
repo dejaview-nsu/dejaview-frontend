@@ -3,9 +3,10 @@ import { createFactory, invoke } from "@withease/factories";
 import { createEvent, createStore, sample } from "effector";
 import { readonly } from "patronum";
 
+import { getMovie } from "@/entities/movie";
+
 import { ApiError, type MovieCard } from "@/shared/api";
 
-import { getMovie } from "../api/request";
 import { createMovieReviewsFactory } from "./reviews";
 
 type MovieRequest = { movieId: string; revision: number };
@@ -17,6 +18,7 @@ export const createMoviePageFactory = createFactory(() => {
   const opened = createEvent<string>();
   const closed = createEvent();
   const retryPressed = createEvent();
+  const ratingsUpdated = createEvent<MovieCard>();
   const requested = createEvent<MovieRequest>();
   const aborted = createEvent();
 
@@ -75,18 +77,36 @@ export const createMoviePageFactory = createFactory(() => {
 
   sample({ clock: closed, fn: () => "idle" as const, target: $status });
 
-  const succeeded = sample({
+  const loaded = sample({
     clock: movieMutation.finished.success,
     source: $request,
     filter: (request, { params }) => request?.revision === params.revision,
     fn: (_, response) => response,
   });
 
+  const freshRating = sample({
+    clock: ratingsUpdated,
+    source: { request: $request, movie: $movie },
+    filter: ({ request }, movie) => request?.movieId === String(movie.movie_id),
+    fn: ({ request, movie }, result) => ({ params: request!, result, needsReviews: movie === null }),
+  });
+
+  sample({ clock: freshRating, target: aborted });
+
+  const succeeded = sample({ clock: [loaded, freshRating] });
+
   sample({ clock: succeeded, fn: ({ result }) => result, target: $movie });
 
   sample({ clock: succeeded, fn: () => "ready" as const, target: $status });
 
-  sample({ clock: succeeded, fn: ({ params }) => params.movieId, target: $$reviews.inputs.opened });
+  sample({ clock: loaded, fn: ({ params }) => params.movieId, target: $$reviews.inputs.opened });
+
+  sample({
+    clock: freshRating,
+    filter: ({ needsReviews }) => needsReviews,
+    fn: ({ params }) => params.movieId,
+    target: $$reviews.inputs.opened,
+  });
 
   sample({
     clock: movieMutation.finished.failure,
@@ -98,7 +118,7 @@ export const createMoviePageFactory = createFactory(() => {
   });
 
   return {
-    inputs: { opened, closed, retryPressed },
+    inputs: { opened, closed, retryPressed, ratingsUpdated },
     outputs: { $movie: readonly($movie), $status: readonly($status) },
     $$reviews,
     __: { movieMutation },

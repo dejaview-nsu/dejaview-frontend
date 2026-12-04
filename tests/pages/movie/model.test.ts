@@ -28,6 +28,23 @@ const load = async ({ $$model, scope, transport }: ReturnType<typeof setup>) => 
 };
 
 describe("movie page requests", () => {
+  it("keeps the card from rating synchronization over an older movie response", async () => {
+    const { $$model, scope, transport } = setup();
+    const loading = allSettled($$model.inputs.opened, { scope, params: "157336" });
+    await transport.waitForCalls(1);
+
+    const card = { ...MOVIE_FIXTURE, average_rating: 9, ratings_count: 1 };
+    const syncing = allSettled($$model.inputs.ratingsUpdated, { scope, params: card });
+    await transport.waitForCalls(2);
+    expect(transport.calls[0].request.signal?.aborted).toBe(true);
+
+    transport.calls[0].resolve(jsonResponse(200, MOVIE_FIXTURE));
+    transport.calls[1].resolve(jsonResponse(200, { reviews: [], has_more: false }));
+    await Promise.all([loading, syncing]);
+
+    expect(scope.getState($$model.outputs.$movie)).toEqual(card);
+  });
+
   it("loads the public card before requesting the first ten best reviews", async () => {
     const context = setup();
     const { $$model, scope, transport } = context;

@@ -36,8 +36,8 @@ export const createProfileFactory = createFactory(() => {
   sample({
     clock: refreshed,
     source: { revision: $revision, status: $status },
-    filter: ({ status }) => status === "ready",
-    fn: ({ revision }) => ({ revision: revision + 1, silent: true }),
+    filter: ({ status }) => status === "ready" || status === "loading",
+    fn: ({ revision, status }) => ({ revision: revision + 1, silent: status === "ready" }),
     target: loadStarted,
   });
 

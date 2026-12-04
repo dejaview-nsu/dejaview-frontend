@@ -20,12 +20,12 @@ export const ProfileStats = ({ stats }: { stats: UserProfile["stats"] }) => {
       {items.map(({ label, value }) => (
         <div
           key={label}
-          className="flex min-w-0 flex-col-reverse items-center justify-start gap-1 px-1.5 py-1 text-center md:min-w-[148px] md:px-6 md:py-2"
+          className="grid min-w-0 grid-rows-[auto_1fr] justify-items-center gap-1 px-1.5 py-1 text-center md:px-3 md:py-2 lg:min-w-[148px] lg:px-6"
         >
-          <dt className="font-label text-xs leading-[1.2] font-semibold tracking-wider text-muted uppercase md:text-sm md:tracking-widest">
+          <dt className="row-start-2 font-label text-xs leading-[1.2] font-semibold tracking-wider text-muted uppercase md:text-sm md:tracking-widest">
             {label}
           </dt>
-          <dd className="font-heading text-xl leading-none font-bold text-ink md:text-[28px]">
+          <dd className="row-start-1 font-heading text-xl leading-none font-bold text-ink md:text-[28px]">
             {value ?? (
               <span role="img" aria-label={PROFILE_TEXTS.noRatings}>
                 —

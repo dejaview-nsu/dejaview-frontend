@@ -1,5 +1,5 @@
 import { useUnit } from "effector-react";
-import { Check, MessageSquare, Star } from "lucide-react";
+import { Check, MessageSquare } from "lucide-react";
 
 import { $$session } from "@/entities/session";
 
@@ -14,30 +14,13 @@ const movieLists = [
 ] as const;
 
 export const MovieActions = () => {
-  const { status, loginPressed, lists, togglePressed, retryPressed } = useUnit({
-    status: $$session.outputs.$status,
-    loginPressed: $$session.inputs.loginPressed,
+  const { lists, togglePressed, retryPressed } = useUnit({
     lists: $$movieLists.outputs.$state,
     togglePressed: $$movieLists.inputs.togglePressed,
     retryPressed: $$movieLists.inputs.retryPressed,
   });
-  const disabled = status !== "guest";
-
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-5 border-y-2 border-dashed border-divider py-4">
-        <div className="flex items-center gap-3">
-          <Star className="text-brand-gold" size={28} aria-hidden="true" />
-          <span className="font-heading text-heading-2 font-bold" aria-label="Оценок пока нет">
-            —
-          </span>
-          <span className="text-sm text-muted">Оценка DejaView</span>
-        </div>
-        <Button variant="brand-secondary-small" isDisabled={disabled} onPress={() => loginPressed()}>
-          <Star size={18} aria-hidden="true" /> Оценить
-        </Button>
-      </div>
-
       <fieldset
         aria-label="Мои списки"
         aria-busy={lists.pending || lists.status === "loading"}
@@ -87,8 +70,6 @@ export const MovieActions = () => {
           </Button>
         </div>
       )}
-
-      <p className="text-sm leading-relaxed text-muted">Оценки скоро появятся.</p>
     </div>
   );
 };

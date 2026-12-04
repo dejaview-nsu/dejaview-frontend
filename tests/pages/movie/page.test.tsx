@@ -184,7 +184,7 @@ describe("movie page", () => {
     expect(scope.getState($$movie.outputs.$status)).toBe("ready");
   });
 
-  it("keeps future actions disabled for an authenticated user", async () => {
+  it("enables rating and list changes for an authenticated user while the future review action stays disabled", async () => {
     const { scope } = await setupSessionScope({
       initialEntry: "/movies/1",
       authenticated: true,
@@ -192,7 +192,7 @@ describe("movie page", () => {
         jsonResponse(
           200,
           path.startsWith("/users/me/movies/")
-            ? { want_to_watch: false, watched: false }
+            ? { want_to_watch: false, watched: false, user_rating: null }
             : path.includes("/reviews")
               ? { reviews: [], has_more: false }
               : EMPTY_MOVIE_FIXTURE,
@@ -200,14 +200,14 @@ describe("movie page", () => {
     });
     renderPage(scope);
 
-    expect(screen.getByRole("button", { name: "Оценить" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Оценка 8 из 10" })).toBeEnabled();
     expect(screen.getByRole("checkbox", { name: "Хочу посмотреть" })).toBeEnabled();
     expect(screen.getByRole("checkbox", { name: "Просмотрено" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Написать отзыв" })).toBeDisabled();
   });
 
   it.each([
-    { name: "Оценить", role: "button" },
+    { name: "Оценка 8 из 10", role: "button" },
     { name: "Хочу посмотреть", role: "checkbox" },
     { name: "Просмотрено", role: "checkbox" },
     { name: "Написать отзыв", role: "button" },

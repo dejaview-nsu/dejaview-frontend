@@ -2,6 +2,7 @@ import { type MovieCard } from "@/shared/api";
 
 import { movieFacts } from "../lib/format";
 import { MovieActions } from "./movie-actions";
+import { MovieRating } from "./movie-rating";
 
 export const MovieDetails = ({ movie }: { movie: MovieCard }) => {
   const facts = movieFacts(movie);
@@ -23,6 +24,8 @@ export const MovieDetails = ({ movie }: { movie: MovieCard }) => {
           </div>
         )}
       </div>
+
+      <MovieRating movie={movie} />
 
       <MovieActions />
 

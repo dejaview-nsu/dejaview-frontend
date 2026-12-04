@@ -3,13 +3,15 @@ import { useUnit } from "effector-react";
 import { Bookmark, CircleAlert, Search, SearchX } from "lucide-react";
 import { useRef } from "react";
 
+import { MovieRatingButton } from "@/features/movie-rating";
+
 import { ListMovieCard, ListMovieCardSkeleton } from "@/entities/movie";
 
-import { type ListTypePath } from "@/shared/api";
 import { routes } from "@/shared/routes";
 import { Button, buttonVariants } from "@/shared/ui";
 
 import { PROFILE_TEXTS } from "../config";
+import { type ProfileList } from "../lib/tab";
 import { $$profileLists } from "../model";
 import { ListPagination } from "./list-pagination";
 import { ListToolbar } from "./list-toolbar";
@@ -19,8 +21,8 @@ const gridStyle = "grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-
 
 const SKELETON_COUNT = 12;
 
-const ListEmpty = ({ list }: { list: ListTypePath }) => (
-  <div className="flex flex-col items-center gap-4 px-4 pt-14 pb-12 text-center md:pt-18 md:pb-16">
+const ListEmpty = ({ list }: { list: ProfileList }) => (
+  <div className="flex flex-col items-center gap-4 px-4 pt-14 pb-12 text-center md:pt-18 md:pb-22">
     <span className="flex size-16 items-center justify-center bg-header text-brand-gold" aria-hidden="true">
       <Bookmark size={28} strokeWidth={1.75} />
     </span>
@@ -45,7 +47,7 @@ const SearchEmpty = ({ query }: { query: string }) => (
   </div>
 );
 
-const ListResults = ({ list }: { list: ListTypePath }) => {
+const ListResults = ({ list }: { list: ProfileList }) => {
   const model = $$profileLists[list];
   const { movies, status, refreshFailed, retryPressed, query, fullTotal } = useUnit({
     movies: model.outputs.$movies,
@@ -87,7 +89,20 @@ const ListResults = ({ list }: { list: ListTypePath }) => {
         <ul className={gridStyle}>
           {movies.map((movie) => (
             <li key={movie.movie_id} className="min-w-0">
-              <ListMovieCard movie={movie} action={<RemoveButton list={list} movie={movie} />} />
+              <ListMovieCard
+                movie={movie}
+                action={
+                  <div className="flex flex-col gap-1">
+                    <MovieRatingButton
+                      movieId={movie.movie_id}
+                      title={movie.title}
+                      score={movie.user_rating}
+                      showIcon={list !== "ratings"}
+                    />
+                    {list !== "ratings" && <RemoveButton list={list} movie={movie} />}
+                  </div>
+                }
+              />
             </li>
           ))}
         </ul>
@@ -104,7 +119,7 @@ const ListResults = ({ list }: { list: ListTypePath }) => {
   );
 };
 
-export const ListContent = ({ list }: { list: ListTypePath }) => {
+export const ListContent = ({ list }: { list: ProfileList }) => {
   const model = $$profileLists[list];
   const { query, pages, status, fullTotal, selectPage } = useUnit({
     query: model.outputs.$query,
@@ -118,7 +133,9 @@ export const ListContent = ({ list }: { list: ListTypePath }) => {
 
   return (
     <div ref={start} className="scroll-mt-4" aria-busy={status === "loading"}>
-      {query && !isEmpty && <ListToolbar model={model} sort={query.sort} />}
+      {query && !isEmpty && (
+        <ListToolbar model={model} sort={query.sort} hasAppliedSearch={list === "ratings" || Boolean(query.q)} />
+      )}
       <ListResults list={list} />
 
       {query && pages > 0 && (

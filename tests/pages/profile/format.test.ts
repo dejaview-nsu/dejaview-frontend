@@ -27,7 +27,7 @@ describe("profile list tabs", () => {
   it.each([
     ["want_to_watch", true],
     ["watched", true],
-    ["ratings", false],
+    ["ratings", true],
     ["reviews", false],
     ["security", false],
   ] as const)("%s is a list tab: %s", (tab, expected) => {

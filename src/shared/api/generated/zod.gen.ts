@@ -252,6 +252,7 @@ export const zSessionInfo = z.object({
 
 export const zUserProfile = z.object({
     username: z.string(),
+    avatar_url: z.url().optional(),
     birth_year: z.int().gte(1900),
     registered_at: z.iso.datetime(),
     stats: z.object({
@@ -291,7 +292,7 @@ export const zMovieActor = z.object({
 });
 
 /**
- * Карточка фильма для блоков 1, 3, 8, 9, 10 #17193. Поля и их пустые значения совпадают с таблицей `movies` (#17627, `contracts/db-schema.md`), кроме `poster_url`: в БД лежит `poster_path`, полный URL собирает backend, как и у фото актеров. Пустое значение - `null` у скалярных полей и `[]` у списков, пустых строк нет. Остальные блоки (трейлер, актеры дубляжа, оценки, отзывы) добавятся новыми полями или операциями: клиент игнорирует незнакомые поля.
+ * Карточка фильма для блоков 1, 3, 5, 8, 9, 10 #17193. Поля фильма и их пустые значения совпадают с таблицей `movies` (#17627, `contracts/db-schema.md`), кроме `poster_url`: в БД лежит `poster_path`, полный URL собирает backend, как и у фото актеров. Пустое значение - `null` у скалярных полей и `[]` у списков, пустых строк нет. Среднее и число оценок для блока 5 считаются по `ratings`. Клиент игнорирует незнакомые поля. Остальные блоки можно добавить новыми полями или операциями.
  */
 export const zMovieCard = z.object({
     movie_id: z.int(),
@@ -311,7 +312,9 @@ export const zMovieCard = z.object({
     genres: z.array(zMovieGenre),
     countries: z.array(zMovieCountry),
     crew: z.array(zMovieCrewMember),
-    actors: z.array(zMovieActor)
+    actors: z.array(zMovieActor),
+    average_rating: z.number().gte(1).lte(10).nullable(),
+    ratings_count: z.int().gte(0)
 });
 
 /**
@@ -330,16 +333,32 @@ export const zMovieReview = z.object({
     title: z.string().min(1).max(150).nullable(),
     body: z.string().min(300).max(10000),
     likes: z.int().gte(0),
-    dislikes: z.int().gte(0)
+    dislikes: z.int().gte(0),
+    my_reaction: z.enum(['like', 'dislike']).nullish()
 });
 
 export const zMovieReviewsPage = z.object({
     reviews: z.array(zMovieReview).max(10),
-    has_more: z.boolean()
+    has_more: z.boolean(),
+    own_review: zMovieReview.optional()
 });
 
+export const zReviewFields = z.object({
+    verdict: z.enum([
+        'positive',
+        'neutral',
+        'negative'
+    ]).optional(),
+    title: z.string().max(150).regex(/^[^ ]*$/).nullish(),
+    body: z.string().min(300).max(10000).regex(/^[^ ]*$/).optional()
+});
+
+export const zCreateReviewRequest = zReviewFields.and(z.record(z.string(), z.unknown()));
+
+export const zUpdateReviewRequest = zReviewFields.and(z.unknown());
+
 /**
- * Плитка фильма в списке профиля (#17030 п. 2.2.1.1, 2.2.2.1).
+ * Плитка фильма в списке профиля (#17030 п. 2.2.1.1, 2.2.2.1, 2.3.4.1).
  */
 export const zUserListMovie = z.object({
     movie_id: z.int(),
@@ -349,17 +368,28 @@ export const zUserListMovie = z.object({
     user_rating: z.int().gte(1).lte(10).nullable()
 });
 
+export const zMyReviewItem = z.object({
+    movie: zUserListMovie,
+    review: zMovieReview
+});
+
+export const zMyReviewsPage = z.object({
+    items: z.array(zMyReviewItem).max(24),
+    total: z.int().gte(0)
+});
+
 export const zUserListPage = z.object({
     movies: z.array(zUserListMovie).max(24),
     total: z.int().gte(0)
 });
 
 /**
- * Фильм у текущего пользователя - состояние блоков 6, 7 #17193 на странице фильма. Оценку пользователя (блок 5, #17028) добавит ее задача новым полем: клиент игнорирует незнакомые поля.
+ * Оценка и состояние списков текущего пользователя на странице фильма (блоки 5–7
  */
 export const zUserMovieState = z.object({
     want_to_watch: z.boolean(),
-    watched: z.boolean()
+    watched: z.boolean(),
+    user_rating: z.int().gte(1).lte(10).nullable()
 });
 
 export const zAuthOidcProviderPath = zAuthOidcProvider;
@@ -483,9 +513,41 @@ export const zCompletePasswordResetBody = zAuthPasswordResetCompleteRequest;
 export const zCompletePasswordResetResponse = zSessionInfo;
 
 /**
+ * Профиль удалён, все его сессии завершены.
+ */
+export const zDeleteUserProfileResponse = z.void();
+
+/**
  * Профиль владельца сессии.
  */
 export const zGetUserProfileResponse = zUserProfile;
+
+/**
+ * Ссылка удалена из профиля или уже отсутствовала. Фото сразу недоступно через API.
+ * При временном сбое хранилища сервер повторяет физическое удаление в фоне.
+ *
+ */
+export const zDeleteUserAvatarResponse = z.void();
+
+export const zGetUserAvatarQuery = z.object({
+    v: z.string().optional()
+});
+
+/**
+ * Текущее фото.
+ */
+export const zGetUserAvatarResponse = z.string();
+
+export const zPutUserAvatarBody = z.object({
+    file: z.string()
+});
+
+/**
+ * Фото сохранено. Версия в ссылке меняется при каждой замене.
+ */
+export const zPutUserAvatarResponse = z.object({
+    avatar_url: z.url()
+});
 
 export const zChangePasswordBody = zUserPasswordChangeRequest;
 
@@ -493,6 +555,15 @@ export const zChangePasswordBody = zUserPasswordChangeRequest;
  * Пароль изменен.
  */
 export const zChangePasswordResponse = z.void();
+
+export const zChangeUsernameBody = z.object({
+    username: zAuthUsername
+});
+
+/**
+ * Имя сохранено.
+ */
+export const zChangeUsernameResponse = z.void();
 
 export const zGetMoviePath = z.object({
     movie_id: z.int().gte(1)
@@ -502,6 +573,28 @@ export const zGetMoviePath = z.object({
  * Карточка фильма.
  */
 export const zGetMovieResponse = zMovieCard;
+
+export const zRemoveMovieRatingPath = z.object({
+    movie_id: z.int().gte(1)
+});
+
+/**
+ * У текущего пользователя нет оценки этого фильма.
+ */
+export const zRemoveMovieRatingResponse = z.void();
+
+export const zSetMovieRatingBody = z.object({
+    score: z.int().gte(1).lte(10)
+});
+
+export const zSetMovieRatingPath = z.object({
+    movie_id: z.int().gte(1)
+});
+
+/**
+ * Оценка сохранена.
+ */
+export const zSetMovieRatingResponse = z.void();
 
 export const zListMovieReviewsPath = z.object({
     movie_id: z.int().gte(1)
@@ -514,13 +607,102 @@ export const zListMovieReviewsQuery = z.object({
         'newest',
         'oldest'
     ]).optional().default('best'),
-    page: z.int().gte(1).optional().default(1)
+    page: z.int().gte(1).lte(2147483647).optional().default(1)
 });
 
 /**
  * Страница отзывов.
  */
 export const zListMovieReviewsResponse = zMovieReviewsPage;
+
+export const zCreateMovieReviewBody = zCreateReviewRequest;
+
+export const zCreateMovieReviewPath = z.object({
+    movie_id: z.int().gte(1)
+});
+
+/**
+ * Отзыв опубликован.
+ */
+export const zCreateMovieReviewResponse = zMovieReview;
+
+export const zDeleteMyReviewPath = z.object({
+    review_id: z.int().gte(1)
+});
+
+/**
+ * Отзыв удалён.
+ */
+export const zDeleteMyReviewResponse = z.void();
+
+export const zUpdateMyReviewBody = zUpdateReviewRequest;
+
+export const zUpdateMyReviewPath = z.object({
+    review_id: z.int().gte(1)
+});
+
+/**
+ * Отзыв сохранён.
+ */
+export const zUpdateMyReviewResponse = zMovieReview;
+
+export const zRemoveReviewReactionPath = z.object({
+    review_id: z.int().gte(1)
+});
+
+/**
+ * У пользователя нет реакции на отзыв.
+ */
+export const zRemoveReviewReactionResponse = z.void();
+
+export const zSetReviewReactionBody = z.object({
+    reaction: z.enum(['like', 'dislike'])
+});
+
+export const zSetReviewReactionPath = z.object({
+    review_id: z.int().gte(1)
+});
+
+/**
+ * Реакция установлена.
+ */
+export const zSetReviewReactionResponse = z.void();
+
+export const zListMyReviewsQuery = z.object({
+    sort: z.enum([
+        'newest',
+        'oldest',
+        'title_asc',
+        'title_desc',
+        'best',
+        'worst'
+    ]).optional().default('newest'),
+    q: z.string().optional(),
+    page: z.int().gte(1).lte(2147483647).optional().default(1)
+});
+
+/**
+ * Страница отзывов пользователя.
+ */
+export const zListMyReviewsResponse = zMyReviewsPage;
+
+export const zListUserRatingsQuery = z.object({
+    sort: z.enum([
+        'newest',
+        'oldest',
+        'title_asc',
+        'title_desc',
+        'best',
+        'worst'
+    ]).optional().default('newest'),
+    q: z.string().optional(),
+    page: z.int().gte(1).lte(2147483647).optional().default(1)
+});
+
+/**
+ * Страница оценённых фильмов.
+ */
+export const zListUserRatingsResponse = zUserListPage;
 
 export const zListUserMoviesPath = z.object({
     list_type: z.enum(['want_to_watch', 'watched'])
@@ -536,7 +718,7 @@ export const zListUserMoviesQuery = z.object({
         'worst'
     ]).optional().default('newest'),
     q: z.string().optional(),
-    page: z.int().gte(1).optional().default(1)
+    page: z.int().gte(1).lte(2147483647).optional().default(1)
 });
 
 /**
@@ -569,6 +751,6 @@ export const zGetUserMovieStatePath = z.object({
 });
 
 /**
- * Фильм в списках пользователя.
+ * Состояние списков и собственная оценка пользователя.
  */
 export const zGetUserMovieStateResponse = zUserMovieState;
