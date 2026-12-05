@@ -2,6 +2,7 @@ import { createFactory, invoke } from "@withease/factories";
 import { combine, createEvent, createStore, sample, type Store } from "effector";
 import { interval, readonly } from "patronum";
 
+import { createLoginCaptchaFactory } from "@/features/login-captcha";
 import { createOidcStartFactory } from "@/features/oidc-sign-in";
 import { createResendConfirmationFactory } from "@/features/resend-confirmation";
 
@@ -41,6 +42,9 @@ export const createLoginFormFactory = createFactory(
 
     const { tick: lockTick } = interval({ timeout: 1000, start: lockStarted, stop: lockStopped });
 
+    const $login = $values.map((values) => values.login);
+    const $$captcha = invoke(createLoginCaptchaFactory, { $login, failed: loginFailed, reset });
+
     const $pending = session.outputs.$isSigningIn;
     const $oidcPending = $$oidcStart.outputs.$pending;
     const $lockMinutes = $lockSeconds.map((seconds) => Math.ceil(seconds / 60));
@@ -68,10 +72,11 @@ export const createLoginFormFactory = createFactory(
       fn: ({ values }) => ({ values, errors: validateLoginForm(values) }),
     });
 
-    const accepted = sample({
+    sample({
       clock: validated,
       filter: ({ errors }) => errors.login === null && errors.password === null,
       fn: ({ values }) => ({ login: normalizeLogin(values.login), password: values.password }),
+      target: $$captcha.inputs.requested,
     });
 
     sample({
@@ -99,15 +104,15 @@ export const createLoginFormFactory = createFactory(
       target: focusRequested,
     });
 
-    sample({ clock: accepted, fn: ({ login }) => login, target: $submittedLogin });
+    sample({ clock: $$captcha.outputs.accepted, fn: ({ login }) => login, target: $submittedLogin });
 
-    sample({ clock: accepted, fn: () => null, target: $serverError });
+    sample({ clock: $$captcha.outputs.accepted, fn: () => null, target: $serverError });
 
-    sample({ clock: accepted, fn: () => false, target: $confirmationSent });
+    sample({ clock: $$captcha.outputs.accepted, fn: () => false, target: $confirmationSent });
 
-    sample({ clock: accepted, target: $$resend.inputs.reset });
+    sample({ clock: $$captcha.outputs.accepted, target: $$resend.inputs.reset });
 
-    sample({ clock: accepted, target: session.inputs.signedIn });
+    sample({ clock: $$captcha.outputs.accepted, target: session.inputs.signedIn });
 
     sample({
       clock: session.outputs.$loginError,
@@ -191,6 +196,7 @@ export const createLoginFormFactory = createFactory(
     return {
       inputs: { fieldChanged, fieldBlurred, submitted, reset },
       outputs: {
+        $$captcha,
         $$resend,
         $$oidcStart,
         $values: readonly($values),

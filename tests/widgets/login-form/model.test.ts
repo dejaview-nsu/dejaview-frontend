@@ -116,6 +116,59 @@ describe("login form model", () => {
     expect(scope.getState(form.outputs.$messages)[0]).toContain("Проверьте подключение");
   });
 
+  it("requires a fresh challenge after a failed retry and ignores a callback from a previous login or form", async () => {
+    const { form, scope, transport, fill, submit, activeChanged } = await setup();
+    const captcha = form.outputs.$$captcha;
+    const complete = scopeBind(captcha.inputs.tokenChanged, { scope });
+    await fill();
+    submit();
+    await transport.waitForCalls(2);
+    transport
+      .current()
+      .resolve(
+        jsonResponse(403, { code: "AUTH_CAPTCHA_REQUIRED", message: "Требуется проверка", field: "captcha_token" }),
+      );
+    await allSettled(scope);
+
+    const first = scope.getState(captcha.outputs.$challenge);
+    complete({ challenge: first, token: "first" });
+    await fill("second_user");
+    expect(scope.getState(captcha.outputs.$required)).toBe(false);
+    await fill();
+    complete({ challenge: first, token: "late" });
+    submit();
+    expect(transport.calls).toHaveLength(2);
+
+    const second = scope.getState(captcha.outputs.$challenge);
+    complete({ challenge: second, token: "second" });
+    submit();
+    await transport.waitForCalls(3);
+    expect(transport.current().request.body).toMatchObject({ captcha_token: "second" });
+    transport.current().resolve(
+      jsonResponse(403, {
+        code: "AUTH_CAPTCHA_INVALID",
+        message: "Повторите проверку",
+        field: "captcha_token",
+        captcha_required: true,
+      }),
+    );
+    await allSettled(scope);
+    await fill();
+    complete({ challenge: second, token: "consumed" });
+    submit();
+    expect(transport.calls).toHaveLength(3);
+
+    await allSettled(activeChanged, { scope, params: false });
+    await allSettled(activeChanged, { scope, params: true });
+    await fill();
+    complete({ challenge: second, token: "closed" });
+    submit();
+    await transport.waitForCalls(4);
+    expect(transport.current().request.body).not.toHaveProperty("captcha_token");
+    transport.current().reject(new TransportError("network"));
+    await allSettled(scope);
+  });
+
   it("disables editing and requests until Retry-After expires, then permits retry", async () => {
     const { form, scope, transport, fill, submit, activeChanged } = await setup();
     vi.useFakeTimers();
