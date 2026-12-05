@@ -1,26 +1,26 @@
 import { Link } from "@effector/router-react";
 import { useUnit } from "effector-react";
 import { Bookmark, CircleAlert, Search, SearchX } from "lucide-react";
-import { useRef } from "react";
+
+import { MovieRatingButton } from "@/features/movie-rating";
 
 import { ListMovieCard, ListMovieCardSkeleton } from "@/entities/movie";
 
-import { type ListTypePath } from "@/shared/api";
 import { routes } from "@/shared/routes";
 import { Button, buttonVariants } from "@/shared/ui";
 
 import { PROFILE_TEXTS } from "../config";
+import { type ProfileList } from "../lib/tab";
 import { $$profileLists } from "../model";
-import { ListPagination } from "./list-pagination";
-import { ListToolbar } from "./list-toolbar";
+import { CollectionSection } from "./collection-section";
 import { RemoveButton } from "./remove-button";
 
 const gridStyle = "grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 md:gap-x-6 md:gap-y-8 lg:grid-cols-6";
 
 const SKELETON_COUNT = 12;
 
-const ListEmpty = ({ list }: { list: ListTypePath }) => (
-  <div className="flex flex-col items-center gap-4 px-4 pt-14 pb-12 text-center md:pt-18 md:pb-16">
+const ListEmpty = ({ list }: { list: ProfileList }) => (
+  <div className="flex flex-col items-center gap-4 px-4 pt-14 pb-12 text-center md:pt-18 md:pb-22">
     <span className="flex size-16 items-center justify-center bg-header text-brand-gold" aria-hidden="true">
       <Bookmark size={28} strokeWidth={1.75} />
     </span>
@@ -45,7 +45,7 @@ const SearchEmpty = ({ query }: { query: string }) => (
   </div>
 );
 
-const ListResults = ({ list }: { list: ListTypePath }) => {
+const ListResults = ({ list }: { list: ProfileList }) => {
   const model = $$profileLists[list];
   const { movies, status, refreshFailed, retryPressed, query, fullTotal } = useUnit({
     movies: model.outputs.$movies,
@@ -87,7 +87,20 @@ const ListResults = ({ list }: { list: ListTypePath }) => {
         <ul className={gridStyle}>
           {movies.map((movie) => (
             <li key={movie.movie_id} className="min-w-0">
-              <ListMovieCard movie={movie} action={<RemoveButton list={list} movie={movie} />} />
+              <ListMovieCard
+                movie={movie}
+                action={
+                  <div className="flex flex-col gap-1">
+                    <MovieRatingButton
+                      movieId={movie.movie_id}
+                      title={movie.title}
+                      score={movie.user_rating}
+                      showIcon={list !== "ratings"}
+                    />
+                    {list !== "ratings" && <RemoveButton list={list} movie={movie} />}
+                  </div>
+                }
+              />
             </li>
           ))}
         </ul>
@@ -104,35 +117,8 @@ const ListResults = ({ list }: { list: ListTypePath }) => {
   );
 };
 
-export const ListContent = ({ list }: { list: ListTypePath }) => {
-  const model = $$profileLists[list];
-  const { query, pages, status, fullTotal, selectPage } = useUnit({
-    query: model.outputs.$query,
-    pages: model.outputs.$pageCount,
-    status: model.outputs.$status,
-    fullTotal: model.outputs.$fullTotal,
-    selectPage: model.inputs.pageSelected,
-  });
-  const start = useRef<HTMLDivElement>(null);
-  const isEmpty = status === "ready" && fullTotal === 0;
-
-  return (
-    <div ref={start} className="scroll-mt-4" aria-busy={status === "loading"}>
-      {query && !isEmpty && <ListToolbar model={model} sort={query.sort} />}
-      <ListResults list={list} />
-
-      {query && pages > 0 && (
-        <ListPagination
-          page={Math.min(query.page, pages)}
-          total={pages}
-          onSelect={(page) => {
-            if (page === query.page || page < 1 || page > pages) return;
-
-            selectPage(page);
-            start.current?.scrollIntoView?.({ block: "start" });
-          }}
-        />
-      )}
-    </div>
-  );
-};
+export const ListContent = ({ list }: { list: ProfileList }) => (
+  <CollectionSection model={$$profileLists[list]}>
+    <ListResults list={list} />
+  </CollectionSection>
+);

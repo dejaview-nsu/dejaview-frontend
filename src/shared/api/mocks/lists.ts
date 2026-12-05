@@ -1,9 +1,11 @@
 import { z } from "zod";
 
-import type { ListTypePath, UserListMovie, UserMovieState } from "../generated";
+import type { ListTypePath, UserListMovie } from "../generated";
+import type { UserMovieState } from "../movie-schemas";
 import { TransportError } from "../transport/errors";
 import { COMMON_ERRORS } from "./fixtures";
 import { findMockMovie } from "./movies";
+import { movieRatingSummary, readUserRatingRecords } from "./ratings";
 import { clearMockSession, getMockUsername, hasMockSession } from "./session";
 import { MOCK_STORAGE_KEYS, type MockStorage } from "./storage";
 import { type MockHandler, mockResponse, wait } from "./utils";
@@ -49,8 +51,6 @@ export const readMockLists = (storage: MockStorage): UserLists => {
   return { want_to_watch: [], watched: [] };
 };
 
-const demoRating = (movieId: number) => (movieId === 1000001 ? null : (60 + (movieId % 40)) / 10);
-
 const isListType = (value: string): value is ListTypePath => value === "want_to_watch" || value === "watched";
 const isMovieId = (value: string) => /^[1-9]\d*$/.test(value) && Number.isSafeInteger(Number(value));
 const notFound = () => mockResponse(404, { code: "MOVIE_NOT_FOUND", message: "Фильм не найден", field: null });
@@ -89,7 +89,7 @@ const REMOVE_FAILURES: Record<string, Failure> = {
   session_expired: expireSession,
 };
 
-const toListMovie = (movieId: number, demo: boolean): UserListMovie | null => {
+export const toListMovie = (movieId: number, storage: MockStorage, userRating: number | null): UserListMovie | null => {
   const movie = findMockMovie(movieId);
 
   return movie
@@ -97,8 +97,8 @@ const toListMovie = (movieId: number, demo: boolean): UserListMovie | null => {
         movie_id: movieId,
         title: movie.title,
         poster_url: movie.poster_url,
-        average_rating: demo ? demoRating(movieId) : null,
-        user_rating: null,
+        average_rating: movieRatingSummary(storage, movieId).average_rating,
+        user_rating: userRating,
       }
     : null;
 };
@@ -125,6 +125,7 @@ export const userMovieLists: MockHandler = async ({ request, storage, delays }) 
   const url = new URL(request.path, "http://localhost");
   const parts = url.pathname.split("/");
   const lists = readMockLists(storage);
+  const ratings = readUserRatingRecords(storage);
 
   if (parts[3] === "movies") {
     if (!isMovieId(parts[4])) return notFound();
@@ -133,6 +134,7 @@ export const userMovieLists: MockHandler = async ({ request, storage, delays }) 
     const state: UserMovieState = {
       want_to_watch: lists.want_to_watch.includes(movieId),
       watched: lists.watched.includes(movieId),
+      user_rating: ratings[movieId]?.score ?? null,
     };
 
     return mockResponse(200, state);
@@ -140,7 +142,8 @@ export const userMovieLists: MockHandler = async ({ request, storage, delays }) 
 
   const listType = parts[4];
 
-  if (!isListType(listType)) return invalid("list_type");
+  const ratedList = parts[3] === "ratings";
+  if (!ratedList && !isListType(listType)) return invalid("list_type");
 
   if (request.method === "GET") {
     const sort = url.searchParams.get("sort") ?? "newest";
@@ -150,8 +153,13 @@ export const userMovieLists: MockHandler = async ({ request, storage, delays }) 
     if (!isMovieId(page)) return invalid("page");
 
     const query = (url.searchParams.get("q") ?? "").trim().toLocaleLowerCase("ru");
-    const movies = lists[listType]
-      .map((movieId) => toListMovie(movieId, scenario === "demo"))
+    const ids = ratedList
+      ? Object.keys(ratings)
+          .map(Number)
+          .sort((a, b) => ratings[a].createdAt - ratings[b].createdAt)
+      : lists[listType as ListTypePath];
+    const movies = ids
+      .map((movieId) => toListMovie(movieId, storage, ratings[movieId]?.score ?? null))
       .filter((movie): movie is UserListMovie => movie !== null && movie.title.toLocaleLowerCase("ru").includes(query));
 
     if (sort !== "oldest") movies.reverse();
@@ -180,6 +188,7 @@ export const userMovieLists: MockHandler = async ({ request, storage, delays }) 
     });
   }
 
+  if (!isListType(listType)) return invalid("list_type");
   if (!isMovieId(parts[5])) return notFound();
 
   const movieId = Number(parts[5]);

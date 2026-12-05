@@ -54,9 +54,13 @@ export const createSessionFactory = createFactory(() => {
   const $isSigningOut = signOutMutation.$pending;
   const $canSignIn = combine($isSigningIn, $isSigningOut, (signingIn, signingOut) => !signingIn && !signingOut);
   const $canSignOut = combine($isAuthenticated, $isSigningOut, (authenticated, pending) => authenticated && !pending);
-  const $username = $user.map((user) => user?.username ?? null);
+  const $userKey = $user.map((user) => user?.username ?? null);
+  const sessionChanged = merge([$userKey.updates, sessionCreated, signInMutation.finished.success]).map(
+    () => undefined,
+  );
+
   const sessionReplaced = merge([
-    $username.updates,
+    $userKey.updates,
     sessionCreated,
     sessionCheckRequested,
     signInStarted,
@@ -175,7 +179,7 @@ export const createSessionFactory = createFactory(() => {
 
   sample({ clock: avatarCommitted, fn: ({ revision }) => revision, target: $avatarRevision });
 
-  sample({ clock: $username.updates, fn: () => 0, target: $avatarRevision });
+  sample({ clock: $userKey.updates, fn: () => 0, target: $avatarRevision });
 
   sample({ clock: sessionCreated, fn: () => "authenticated" as const, target: statusResolved });
 
@@ -274,6 +278,7 @@ export const createSessionFactory = createFactory(() => {
       $loginDialogPath: readonly($loginDialogPath),
       loginDialogDismissed: readonly(loginDialogDismissed),
       statusResolved: readonly(statusResolved),
+      sessionChanged,
       sessionReplaced,
       signOutFailed: readonly(signOutFailed),
     },

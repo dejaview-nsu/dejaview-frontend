@@ -312,8 +312,8 @@ export type UserSummary = {
     username: string;
     /**
      * Фото профиля для аватара в шапке (#17149 п. 2.6). `null` - фото нет, клиент
-     * показывает иконку «Пользователь» (#17030 п. 2.1.1.1). До работ по профилю (#17030)
-     * всегда `null`.
+     * показывает иконку «Пользователь» (#17030 п. 2.1.1.1). Для загрузки по ссылке
+     * клиент передаёт cookie владельца на origin API.
      *
      */
     avatar_url: string | null;
@@ -327,6 +327,10 @@ export type UserSummary = {
 
 export type UserProfile = {
     username: string;
+    /**
+     * Абсолютная ссылка на API для владельца сессии. Поле отсутствует без фото.
+     */
+    avatar_url?: string;
     /**
      * Год рождения, указанный при регистрации.
      */
@@ -356,7 +360,7 @@ export type UserProfile = {
 };
 
 /**
- * Карточка фильма для блоков 1, 3, 8, 9, 10 #17193. Поля и их пустые значения совпадают с таблицей `movies` (#17627, `contracts/db-schema.md`), кроме `poster_url`: в БД лежит `poster_path`, полный URL собирает backend, как и у фото актеров. Пустое значение - `null` у скалярных полей и `[]` у списков, пустых строк нет. Остальные блоки (трейлер, актеры дубляжа, оценки, отзывы) добавятся новыми полями или операциями: клиент игнорирует незнакомые поля.
+ * Карточка фильма для блоков 1, 3, 5, 8, 9, 10 #17193. Поля фильма и их пустые значения совпадают с таблицей `movies` (#17627, `contracts/db-schema.md`), кроме `poster_url`: в БД лежит `poster_path`, полный URL собирает backend, как и у фото актеров. Пустое значение - `null` у скалярных полей и `[]` у списков, пустых строк нет. Среднее и число оценок для блока 5 считаются по `ratings`. Клиент игнорирует незнакомые поля. Остальные блоки можно добавить новыми полями или операциями.
  */
 export type MovieCard = {
     /**
@@ -407,6 +411,14 @@ export type MovieCard = {
      * Актеры (#17193 блок 10, #17240) в порядке TMDB, не больше 30 - столько сохраняет скрипт каталога (#17640). `[]` - данных нет, frontend блок не показывает.
      */
     actors: Array<MovieActor>;
+    /**
+     * Среднее всех оценок фильма, округлённое до одного знака. null при отсутствии оценок.
+     */
+    average_rating: number | null;
+    /**
+     * Число оценок фильма, включая сохранённые оценки удалённых пользователей.
+     */
+    ratings_count: number;
 };
 
 export type MovieGenre = {
@@ -468,6 +480,10 @@ export type MovieReviewsPage = {
      * Есть следующая страница - frontend показывает кнопку «Еще отзывы» (#17239).
      */
     has_more: boolean;
+    /**
+     * Собственный отзыв при действующей сессии, если он есть. Возвращается только на первой странице и отображается перед массивом reviews при любой сортировке.
+     */
+    own_review?: MovieReview;
 };
 
 /**
@@ -476,7 +492,7 @@ export type MovieReviewsPage = {
 export type MovieReview = {
     review_id: number;
     /**
-     * Никнейм автора. null - профиль удален, frontend пишет «Удаленный пользователь» (#17030 п. 3).
+     * Никнейм автора. null - профиль удален, frontend пишет «Удалённый пользователь» (#17030 п. 3).
      */
     username: string | null;
     /**
@@ -507,6 +523,38 @@ export type MovieReview = {
      * Реакций «палец вниз». «+N», «-N» или «0» под отзывом - разница `likes - dislikes` (#17239); число реакций каждого вида - #17029 п. 5.
      */
     dislikes: number;
+    /**
+     * Реакция владельца сессии. Присутствует в массиве reviews списка отзывов о фильме при действующей сессии. Значение null означает, что пользователь не поставил реакцию.
+     */
+    my_reaction?: 'like' | 'dislike' | null;
+};
+
+export type ReviewFields = {
+    verdict?: 'positive' | 'neutral' | 'negative';
+    /**
+     * Пустая строка и null означают отсутствие заголовка.
+     */
+    title?: string | null;
+    body?: string;
+};
+
+export type CreateReviewRequest = ReviewFields & {
+    [key: string]: unknown;
+};
+
+export type UpdateReviewRequest = ReviewFields & unknown;
+
+export type MyReviewsPage = {
+    items: Array<MyReviewItem>;
+    /**
+     * Число отзывов с учётом поиска. Число страниц равно ceil(total / 24).
+     */
+    total: number;
+};
+
+export type MyReviewItem = {
+    movie: UserListMovie;
+    review: MovieReview;
 };
 
 export type UserListPage = {
@@ -521,7 +569,7 @@ export type UserListPage = {
 };
 
 /**
- * Плитка фильма в списке профиля (#17030 п. 2.2.1.1, 2.2.2.1).
+ * Плитка фильма в списке профиля (#17030 п. 2.2.1.1, 2.2.2.1, 2.3.4.1).
  */
 export type UserListMovie = {
     /**
@@ -547,7 +595,7 @@ export type UserListMovie = {
 };
 
 /**
- * Фильм у текущего пользователя - состояние блоков 6, 7 #17193 на странице фильма. Оценку пользователя (блок 5, #17028) добавит ее задача новым полем: клиент игнорирует незнакомые поля.
+ * Оценка и состояние списков текущего пользователя на странице фильма (блоки 5–7
  */
 export type UserMovieState = {
     /**
@@ -558,6 +606,10 @@ export type UserMovieState = {
      * Фильм в списке «Просмотрено», чекбокс установлен (#17027).
      */
     watched: boolean;
+    /**
+     * Оценка текущего пользователя. null, если оценки нет.
+     */
+    user_rating: number | null;
 };
 
 export type AuthOidcProviderPath = AuthOidcProvider;
@@ -1220,6 +1272,39 @@ export type CompletePasswordResetResponses = {
 
 export type CompletePasswordResetResponse = CompletePasswordResetResponses[keyof CompletePasswordResetResponses];
 
+export type DeleteUserProfileData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/users/me';
+};
+
+export type DeleteUserProfileErrors = {
+    /**
+     * Нет сессии или сессия истекла (#17094 п. 1.1, 1.3).
+     */
+    401: Error;
+    /**
+     * Превышен лимит 100 запросов в минуту (#17094 п. 3.4), code `RATE_LIMITED`. Отвечает nginx (`limit_req`, wiki `Nginx`): тело и `Retry-After` задаются в его конфиге, `Retry-After` - постоянное число.
+     */
+    429: Error;
+    /**
+     * Непредвиденная ошибка сервера.
+     */
+    500: Error;
+};
+
+export type DeleteUserProfileError = DeleteUserProfileErrors[keyof DeleteUserProfileErrors];
+
+export type DeleteUserProfileResponses = {
+    /**
+     * Профиль удалён, все его сессии завершены.
+     */
+    204: void;
+};
+
+export type DeleteUserProfileResponse = DeleteUserProfileResponses[keyof DeleteUserProfileResponses];
+
 export type GetUserProfileData = {
     body?: never;
     path?: never;
@@ -1252,6 +1337,141 @@ export type GetUserProfileResponses = {
 };
 
 export type GetUserProfileResponse = GetUserProfileResponses[keyof GetUserProfileResponses];
+
+export type DeleteUserAvatarData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/users/me/avatar';
+};
+
+export type DeleteUserAvatarErrors = {
+    /**
+     * Нет сессии или сессия истекла (#17094 п. 1.1, 1.3).
+     */
+    401: Error;
+    /**
+     * Превышен лимит 100 запросов в минуту (#17094 п. 3.4), code `RATE_LIMITED`. Отвечает nginx (`limit_req`, wiki `Nginx`): тело и `Retry-After` задаются в его конфиге, `Retry-After` - постоянное число.
+     */
+    429: Error;
+    /**
+     * Непредвиденная ошибка сервера.
+     */
+    500: Error;
+};
+
+export type DeleteUserAvatarError = DeleteUserAvatarErrors[keyof DeleteUserAvatarErrors];
+
+export type DeleteUserAvatarResponses = {
+    /**
+     * Ссылка удалена из профиля или уже отсутствовала. Фото сразу недоступно через API.
+     * При временном сбое хранилища сервер повторяет физическое удаление в фоне.
+     *
+     */
+    204: void;
+};
+
+export type DeleteUserAvatarResponse = DeleteUserAvatarResponses[keyof DeleteUserAvatarResponses];
+
+export type GetUserAvatarData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Непрозрачная версия ссылки для обновления изображения на клиенте. Запрос возвращает текущее фото.
+         */
+        v?: string;
+    };
+    url: '/users/me/avatar';
+};
+
+export type GetUserAvatarErrors = {
+    /**
+     * Нет сессии или сессия истекла (#17094 п. 1.1, 1.3).
+     */
+    401: Error;
+    /**
+     * У владельца сессии нет фото профиля.
+     */
+    404: Error;
+    /**
+     * Превышен лимит 100 запросов в минуту (#17094 п. 3.4), code `RATE_LIMITED`. Отвечает nginx (`limit_req`, wiki `Nginx`): тело и `Retry-After` задаются в его конфиге, `Retry-After` - постоянное число.
+     */
+    429: Error;
+    /**
+     * Непредвиденная ошибка сервера.
+     */
+    500: Error;
+};
+
+export type GetUserAvatarError = GetUserAvatarErrors[keyof GetUserAvatarErrors];
+
+export type GetUserAvatarResponses = {
+    /**
+     * Текущее фото.
+     */
+    200: Blob | File;
+};
+
+export type GetUserAvatarResponse = GetUserAvatarResponses[keyof GetUserAvatarResponses];
+
+export type PutUserAvatarData = {
+    body: {
+        /**
+         * Один файл JPEG или PNG размером не более 5 242 880 байт.
+         */
+        file: Blob | File;
+    };
+    path?: never;
+    query?: never;
+    url: '/users/me/avatar';
+};
+
+export type PutUserAvatarErrors = {
+    /**
+     * Multipart-тело отсутствует или некорректно, файл в поле `file` отсутствует,
+     * файл пуст либо передано больше одного файла.
+     *
+     */
+    400: Error;
+    /**
+     * Нет сессии или сессия истекла (#17094 п. 1.1, 1.3).
+     */
+    401: Error;
+    /**
+     * Файл превышает лимит размера.
+     */
+    413: Error;
+    /**
+     * Формат файла отличается от JPEG или PNG.
+     */
+    415: Error;
+    /**
+     * Файл повреждён либо не является квадратом требуемых размеров.
+     */
+    422: Error;
+    /**
+     * Превышен лимит 100 запросов в минуту (#17094 п. 3.4), code `RATE_LIMITED`. Отвечает nginx (`limit_req`, wiki `Nginx`): тело и `Retry-After` задаются в его конфиге, `Retry-After` - постоянное число.
+     */
+    429: Error;
+    /**
+     * Непредвиденная ошибка сервера.
+     */
+    500: Error;
+};
+
+export type PutUserAvatarError = PutUserAvatarErrors[keyof PutUserAvatarErrors];
+
+export type PutUserAvatarResponses = {
+    /**
+     * Фото сохранено. Версия в ссылке меняется при каждой замене.
+     */
+    200: {
+        avatar_url: string;
+    };
+};
+
+export type PutUserAvatarResponse = PutUserAvatarResponses[keyof PutUserAvatarResponses];
 
 export type ChangePasswordData = {
     body: UserPasswordChangeRequest;
@@ -1289,6 +1509,49 @@ export type ChangePasswordResponses = {
 };
 
 export type ChangePasswordResponse = ChangePasswordResponses[keyof ChangePasswordResponses];
+
+export type ChangeUsernameData = {
+    body: {
+        username: AuthUsername;
+    };
+    path?: never;
+    query?: never;
+    url: '/users/me/username';
+};
+
+export type ChangeUsernameErrors = {
+    /**
+     * Тело запроса не является JSON-объектом или нарушены правила имени пользователя.
+     */
+    400: Error;
+    /**
+     * Нет сессии или сессия истекла (#17094 п. 1.1, 1.3).
+     */
+    401: Error;
+    /**
+     * Имя уже занято другим пользователем.
+     */
+    409: Error;
+    /**
+     * Превышен лимит 100 запросов в минуту (#17094 п. 3.4), code `RATE_LIMITED`. Отвечает nginx (`limit_req`, wiki `Nginx`): тело и `Retry-After` задаются в его конфиге, `Retry-After` - постоянное число.
+     */
+    429: Error;
+    /**
+     * Непредвиденная ошибка сервера.
+     */
+    500: Error;
+};
+
+export type ChangeUsernameError = ChangeUsernameErrors[keyof ChangeUsernameErrors];
+
+export type ChangeUsernameResponses = {
+    /**
+     * Имя сохранено.
+     */
+    204: void;
+};
+
+export type ChangeUsernameResponse = ChangeUsernameResponses[keyof ChangeUsernameResponses];
 
 export type GetMovieData = {
     body?: never;
@@ -1332,6 +1595,96 @@ export type GetMovieResponses = {
 
 export type GetMovieResponse = GetMovieResponses[keyof GetMovieResponses];
 
+export type RemoveMovieRatingData = {
+    body?: never;
+    path: {
+        /**
+         * Идентификатор фильма TMDB (#17241).
+         */
+        movie_id: number;
+    };
+    query?: never;
+    url: '/movies/{movie_id}/rating';
+};
+
+export type RemoveMovieRatingErrors = {
+    /**
+     * Нет сессии или сессия истекла (#17094 п. 1.1, 1.3).
+     */
+    401: Error;
+    /**
+     * Фильма нет в `movies` или некорректен идентификатор.
+     */
+    404: Error;
+    /**
+     * Превышен лимит 100 запросов в минуту (#17094 п. 3.4), code `RATE_LIMITED`. Отвечает nginx (`limit_req`, wiki `Nginx`): тело и `Retry-After` задаются в его конфиге, `Retry-After` - постоянное число.
+     */
+    429: Error;
+    /**
+     * Непредвиденная ошибка сервера.
+     */
+    500: Error;
+};
+
+export type RemoveMovieRatingError = RemoveMovieRatingErrors[keyof RemoveMovieRatingErrors];
+
+export type RemoveMovieRatingResponses = {
+    /**
+     * У текущего пользователя нет оценки этого фильма.
+     */
+    204: void;
+};
+
+export type RemoveMovieRatingResponse = RemoveMovieRatingResponses[keyof RemoveMovieRatingResponses];
+
+export type SetMovieRatingData = {
+    body: {
+        score: number;
+    };
+    path: {
+        /**
+         * Идентификатор фильма TMDB (#17241).
+         */
+        movie_id: number;
+    };
+    query?: never;
+    url: '/movies/{movie_id}/rating';
+};
+
+export type SetMovieRatingErrors = {
+    /**
+     * Некорректное тело или балл вне целого диапазона 1–10.
+     */
+    400: Error;
+    /**
+     * Нет сессии или сессия истекла (#17094 п. 1.1, 1.3).
+     */
+    401: Error;
+    /**
+     * Фильма нет в `movies` или некорректен идентификатор.
+     */
+    404: Error;
+    /**
+     * Превышен лимит 100 запросов в минуту (#17094 п. 3.4), code `RATE_LIMITED`. Отвечает nginx (`limit_req`, wiki `Nginx`): тело и `Retry-After` задаются в его конфиге, `Retry-After` - постоянное число.
+     */
+    429: Error;
+    /**
+     * Непредвиденная ошибка сервера.
+     */
+    500: Error;
+};
+
+export type SetMovieRatingError = SetMovieRatingErrors[keyof SetMovieRatingErrors];
+
+export type SetMovieRatingResponses = {
+    /**
+     * Оценка сохранена.
+     */
+    204: void;
+};
+
+export type SetMovieRatingResponse = SetMovieRatingResponses[keyof SetMovieRatingResponses];
+
 export type ListMovieReviewsData = {
     body?: never;
     path: {
@@ -1346,7 +1699,7 @@ export type ListMovieReviewsData = {
          */
         sort?: 'best' | 'worst' | 'newest' | 'oldest';
         /**
-         * Номер страницы по 10 отзывов, с 1.
+         * Номер страницы массива reviews, с 1.
          */
         page?: number;
     };
@@ -1382,6 +1735,332 @@ export type ListMovieReviewsResponses = {
 };
 
 export type ListMovieReviewsResponse = ListMovieReviewsResponses[keyof ListMovieReviewsResponses];
+
+export type CreateMovieReviewData = {
+    body: CreateReviewRequest;
+    path: {
+        movie_id: number;
+    };
+    query?: never;
+    url: '/movies/{movie_id}/reviews';
+};
+
+export type CreateMovieReviewErrors = {
+    /**
+     * Некорректное тело запроса, код `VALIDATION_ERROR`. Поле `field` указывает на ошибочное поле, если оно известно.
+     */
+    400: Error;
+    /**
+     * Нет сессии или сессия истекла (#17094 п. 1.1, 1.3).
+     */
+    401: Error;
+    /**
+     * Фильм не найден в каталоге либо идентификатор некорректен, код `MOVIE_NOT_FOUND`.
+     */
+    404: Error;
+    /**
+     * У пользователя уже есть отзыв о фильме, код `REVIEW_ALREADY_EXISTS`.
+     */
+    409: Error;
+    /**
+     * Превышен лимит 100 запросов в минуту (#17094 п. 3.4), code `RATE_LIMITED`. Отвечает nginx (`limit_req`, wiki `Nginx`): тело и `Retry-After` задаются в его конфиге, `Retry-After` - постоянное число.
+     */
+    429: Error;
+    /**
+     * Непредвиденная ошибка сервера.
+     */
+    500: Error;
+};
+
+export type CreateMovieReviewError = CreateMovieReviewErrors[keyof CreateMovieReviewErrors];
+
+export type CreateMovieReviewResponses = {
+    /**
+     * Отзыв опубликован.
+     */
+    201: MovieReview;
+};
+
+export type CreateMovieReviewResponse = CreateMovieReviewResponses[keyof CreateMovieReviewResponses];
+
+export type DeleteMyReviewData = {
+    body?: never;
+    path: {
+        review_id: number;
+    };
+    query?: never;
+    url: '/reviews/{review_id}';
+};
+
+export type DeleteMyReviewErrors = {
+    /**
+     * Нет сессии или сессия истекла (#17094 п. 1.1, 1.3).
+     */
+    401: Error;
+    /**
+     * Отзыв принадлежит другому пользователю или автор удалён, код `REVIEW_NOT_OWNER`.
+     */
+    403: Error;
+    /**
+     * Отзыв не найден либо идентификатор некорректен, код `REVIEW_NOT_FOUND`.
+     */
+    404: Error;
+    /**
+     * Превышен лимит 100 запросов в минуту (#17094 п. 3.4), code `RATE_LIMITED`. Отвечает nginx (`limit_req`, wiki `Nginx`): тело и `Retry-After` задаются в его конфиге, `Retry-After` - постоянное число.
+     */
+    429: Error;
+    /**
+     * Непредвиденная ошибка сервера.
+     */
+    500: Error;
+};
+
+export type DeleteMyReviewError = DeleteMyReviewErrors[keyof DeleteMyReviewErrors];
+
+export type DeleteMyReviewResponses = {
+    /**
+     * Отзыв удалён.
+     */
+    204: void;
+};
+
+export type DeleteMyReviewResponse = DeleteMyReviewResponses[keyof DeleteMyReviewResponses];
+
+export type UpdateMyReviewData = {
+    body: UpdateReviewRequest;
+    path: {
+        review_id: number;
+    };
+    query?: never;
+    url: '/reviews/{review_id}';
+};
+
+export type UpdateMyReviewErrors = {
+    /**
+     * Некорректное тело запроса, код `VALIDATION_ERROR`. Поле `field` указывает на ошибочное поле, если оно известно.
+     */
+    400: Error;
+    /**
+     * Нет сессии или сессия истекла (#17094 п. 1.1, 1.3).
+     */
+    401: Error;
+    /**
+     * Отзыв принадлежит другому пользователю или автор удалён, код `REVIEW_NOT_OWNER`.
+     */
+    403: Error;
+    /**
+     * Отзыв не найден либо идентификатор некорректен, код `REVIEW_NOT_FOUND`.
+     */
+    404: Error;
+    /**
+     * Превышен лимит 100 запросов в минуту (#17094 п. 3.4), code `RATE_LIMITED`. Отвечает nginx (`limit_req`, wiki `Nginx`): тело и `Retry-After` задаются в его конфиге, `Retry-After` - постоянное число.
+     */
+    429: Error;
+    /**
+     * Непредвиденная ошибка сервера.
+     */
+    500: Error;
+};
+
+export type UpdateMyReviewError = UpdateMyReviewErrors[keyof UpdateMyReviewErrors];
+
+export type UpdateMyReviewResponses = {
+    /**
+     * Отзыв сохранён.
+     */
+    200: MovieReview;
+};
+
+export type UpdateMyReviewResponse = UpdateMyReviewResponses[keyof UpdateMyReviewResponses];
+
+export type RemoveReviewReactionData = {
+    body?: never;
+    path: {
+        review_id: number;
+    };
+    query?: never;
+    url: '/reviews/{review_id}/reaction';
+};
+
+export type RemoveReviewReactionErrors = {
+    /**
+     * Нет сессии или сессия истекла (#17094 п. 1.1, 1.3).
+     */
+    401: Error;
+    /**
+     * Нельзя снять реакцию со своего отзыва, код `REVIEW_REACTION_FORBIDDEN`.
+     */
+    403: Error;
+    /**
+     * Отзыв не найден либо идентификатор некорректен, код `REVIEW_NOT_FOUND`.
+     */
+    404: Error;
+    /**
+     * Превышен лимит 100 запросов в минуту (#17094 п. 3.4), code `RATE_LIMITED`. Отвечает nginx (`limit_req`, wiki `Nginx`): тело и `Retry-After` задаются в его конфиге, `Retry-After` - постоянное число.
+     */
+    429: Error;
+    /**
+     * Непредвиденная ошибка сервера.
+     */
+    500: Error;
+};
+
+export type RemoveReviewReactionError = RemoveReviewReactionErrors[keyof RemoveReviewReactionErrors];
+
+export type RemoveReviewReactionResponses = {
+    /**
+     * У пользователя нет реакции на отзыв.
+     */
+    204: void;
+};
+
+export type RemoveReviewReactionResponse = RemoveReviewReactionResponses[keyof RemoveReviewReactionResponses];
+
+export type SetReviewReactionData = {
+    body: {
+        reaction: 'like' | 'dislike';
+    };
+    path: {
+        review_id: number;
+    };
+    query?: never;
+    url: '/reviews/{review_id}/reaction';
+};
+
+export type SetReviewReactionErrors = {
+    /**
+     * Некорректное тело запроса или значение реакции, код `INVALID_PARAMETER`, поле `reaction`.
+     */
+    400: Error;
+    /**
+     * Нет сессии или сессия истекла (#17094 п. 1.1, 1.3).
+     */
+    401: Error;
+    /**
+     * Нельзя поставить реакцию на свой отзыв, код `REVIEW_REACTION_FORBIDDEN`.
+     */
+    403: Error;
+    /**
+     * Отзыв не найден либо идентификатор некорректен, код `REVIEW_NOT_FOUND`.
+     */
+    404: Error;
+    /**
+     * Превышен лимит 100 запросов в минуту (#17094 п. 3.4), code `RATE_LIMITED`. Отвечает nginx (`limit_req`, wiki `Nginx`): тело и `Retry-After` задаются в его конфиге, `Retry-After` - постоянное число.
+     */
+    429: Error;
+    /**
+     * Непредвиденная ошибка сервера.
+     */
+    500: Error;
+};
+
+export type SetReviewReactionError = SetReviewReactionErrors[keyof SetReviewReactionErrors];
+
+export type SetReviewReactionResponses = {
+    /**
+     * Реакция установлена.
+     */
+    204: void;
+};
+
+export type SetReviewReactionResponse = SetReviewReactionResponses[keyof SetReviewReactionResponses];
+
+export type ListMyReviewsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        sort?: 'newest' | 'oldest' | 'title_asc' | 'title_desc' | 'best' | 'worst';
+        /**
+         * Часть русского названия без учёта регистра. Требуется UTF-8 без U+0000. Пробелы по краям отбрасываются.
+         */
+        q?: string;
+        /**
+         * Номер страницы по 24 отзыва, с 1.
+         */
+        page?: number;
+    };
+    url: '/users/me/reviews';
+};
+
+export type ListMyReviewsErrors = {
+    /**
+     * Некорректный `sort`, `q` или `page`, код `INVALID_PARAMETER`. Поле `field` содержит имя параметра.
+     */
+    400: Error;
+    /**
+     * Нет сессии или сессия истекла (#17094 п. 1.1, 1.3).
+     */
+    401: Error;
+    /**
+     * Превышен лимит 100 запросов в минуту (#17094 п. 3.4), code `RATE_LIMITED`. Отвечает nginx (`limit_req`, wiki `Nginx`): тело и `Retry-After` задаются в его конфиге, `Retry-After` - постоянное число.
+     */
+    429: Error;
+    /**
+     * Непредвиденная ошибка сервера.
+     */
+    500: Error;
+};
+
+export type ListMyReviewsError = ListMyReviewsErrors[keyof ListMyReviewsErrors];
+
+export type ListMyReviewsResponses = {
+    /**
+     * Страница отзывов пользователя.
+     */
+    200: MyReviewsPage;
+};
+
+export type ListMyReviewsResponse = ListMyReviewsResponses[keyof ListMyReviewsResponses];
+
+export type ListUserRatingsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Порядок фильмов, по умолчанию сначала недавно оценённые.
+         */
+        sort?: 'newest' | 'oldest' | 'title_asc' | 'title_desc' | 'best' | 'worst';
+        /**
+         * Часть русского названия без учёта регистра. Пробелы по краям отбрасываются.
+         */
+        q?: string;
+        /**
+         * Номер страницы по 24 фильма, с 1.
+         */
+        page?: number;
+    };
+    url: '/users/me/ratings';
+};
+
+export type ListUserRatingsErrors = {
+    /**
+     * Некорректный `sort` или `page`.
+     */
+    400: Error;
+    /**
+     * Нет сессии или сессия истекла (#17094 п. 1.1, 1.3).
+     */
+    401: Error;
+    /**
+     * Превышен лимит 100 запросов в минуту (#17094 п. 3.4), code `RATE_LIMITED`. Отвечает nginx (`limit_req`, wiki `Nginx`): тело и `Retry-After` задаются в его конфиге, `Retry-After` - постоянное число.
+     */
+    429: Error;
+    /**
+     * Непредвиденная ошибка сервера.
+     */
+    500: Error;
+};
+
+export type ListUserRatingsError = ListUserRatingsErrors[keyof ListUserRatingsErrors];
+
+export type ListUserRatingsResponses = {
+    /**
+     * Страница оценённых фильмов.
+     */
+    200: UserListPage;
+};
+
+export type ListUserRatingsResponse = ListUserRatingsResponses[keyof ListUserRatingsResponses];
 
 export type ListUserMoviesData = {
     body?: never;
@@ -1573,7 +2252,7 @@ export type GetUserMovieStateError = GetUserMovieStateErrors[keyof GetUserMovieS
 
 export type GetUserMovieStateResponses = {
     /**
-     * Фильм в списках пользователя.
+     * Состояние списков и собственная оценка пользователя.
      */
     200: UserMovieState;
 };

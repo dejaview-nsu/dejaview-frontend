@@ -1,6 +1,8 @@
-import type { ListMovieReviewsData, MovieCard, MovieReview } from "../generated";
+import type { MovieCard, MovieReview } from "../generated";
 import { TransportError } from "../transport/errors";
-import { FOUND_RESULTS, TEXT_FOUND_RESULTS } from "./fixtures";
+import { COMMON_ERRORS, FOUND_RESULTS, TEXT_FOUND_RESULTS } from "./fixtures";
+import { movieRatingSummary, ratingScore, saveMockRating } from "./ratings";
+import { getMockUsername, hasMockSession } from "./session";
 import { MOCK_STORAGE_KEYS } from "./storage";
 import { type MockHandler, mockResponse, wait } from "./utils";
 
@@ -16,6 +18,8 @@ export const REVIEW_SCENARIOS = ["found", "empty", "error"] as const;
 
 export const MOVIE_FIXTURE: MovieCard = {
   movie_id: 157336,
+  ratings_count: 0,
+  average_rating: null,
   title: "Интерстеллар",
   original_title: "Interstellar",
   year: 2014,
@@ -50,6 +54,8 @@ export const MOVIE_FIXTURE: MovieCard = {
 
 export const EMPTY_MOVIE_FIXTURE: MovieCard = {
   movie_id: 1000001,
+  ratings_count: 0,
+  average_rating: null,
   title: "Фильм без данных",
   original_title: "Film Without Data",
   year: null,
@@ -113,45 +119,36 @@ export const movieCard: MockHandler = async ({ request, storage, delays }) => {
       field: null,
     });
   if (scenario === "empty" || movieId === EMPTY_MOVIE_FIXTURE.movie_id)
-    return mockResponse(200, { ...EMPTY_MOVIE_FIXTURE, movie_id: movieId });
+    return mockResponse(200, { ...EMPTY_MOVIE_FIXTURE, movie_id: movieId, ...movieRatingSummary(storage, movieId) });
   if (scenario === "MOVIE_NOT_FOUND")
     return mockResponse(404, { code: "MOVIE_NOT_FOUND", message: "Фильм не найден", field: null });
   const movie = findMockMovie(movieId);
 
   return movie
-    ? mockResponse(200, movie)
+    ? mockResponse(200, { ...movie, ...movieRatingSummary(storage, movieId) })
     : mockResponse(404, { code: "MOVIE_NOT_FOUND", message: "Фильм не найден", field: null });
 };
 
-type ReviewSort = NonNullable<NonNullable<ListMovieReviewsData["query"]>["sort"]>;
-
-export const movieReviews: MockHandler = async ({ request, storage, delays }) => {
+export const movieRating: MockHandler = async ({ request, storage, delays }) => {
+  const authenticated = hasMockSession(storage);
+  const username = getMockUsername(storage);
   await wait(delays.jsonMs, request.signal);
-  const url = new URL(request.path, "http://localhost");
-  const scenario = storage.get(MOCK_STORAGE_KEYS.reviewScenario);
 
-  if (scenario === "error")
-    return mockResponse(500, { code: "INTERNAL_ERROR", message: "Произошла ошибка. Попробуйте позже", field: null });
-  if (
-    scenario === "empty" ||
-    storage.get(MOCK_STORAGE_KEYS.movieScenario) === "empty" ||
-    url.pathname.includes("/1000001/")
-  )
-    return mockResponse(200, { reviews: [], has_more: false });
+  if (!authenticated || !hasMockSession(storage) || getMockUsername(storage) !== username)
+    return mockResponse(401, COMMON_ERRORS.SESSION_REQUIRED);
 
-  const sort = (url.searchParams.get("sort") ?? "best") as ReviewSort;
-  const page = Number(url.searchParams.get("page") ?? "1");
-  const reviews = [...REVIEW_FIXTURES].sort((a, b) => {
-    if (sort === "oldest") return a.created_at.localeCompare(b.created_at);
-    if (sort === "newest") return b.created_at.localeCompare(a.created_at);
+  if (storage.get(MOCK_STORAGE_KEYS.ratingScenario) === "error") return mockResponse(500, COMMON_ERRORS.INTERNAL_ERROR);
 
-    const difference = sort === "worst" ? b.dislikes - a.dislikes : b.likes - a.likes;
+  const movieId = Number(request.path.split("/")[2]);
+  const score = ratingScore.safeParse((request.body as { score?: unknown } | undefined)?.score);
 
-    return difference || b.created_at.localeCompare(a.created_at);
-  });
+  if (request.method === "PUT" && !score.success)
+    return mockResponse(400, { code: "INVALID_PARAMETER", message: "Оценка должна быть от 1 до 10", field: "score" });
 
-  return mockResponse(200, {
-    reviews: reviews.slice((page - 1) * 10, page * 10),
-    has_more: page * 10 < reviews.length,
-  });
+  if (!findMockMovie(movieId))
+    return mockResponse(404, { code: "MOVIE_NOT_FOUND", message: "Фильм не найден", field: null });
+
+  saveMockRating(storage, movieId, request.method === "PUT" ? score.data! : null);
+
+  return mockResponse(204);
 };

@@ -1,8 +1,8 @@
 import { defineConfig } from "@hey-api/openapi-ts";
 
-const dropInt64Format = (node: unknown): void => {
+const normalizeSchema = (node: unknown): void => {
   if (Array.isArray(node)) {
-    node.forEach(dropInt64Format);
+    node.forEach(normalizeSchema);
     return;
   }
 
@@ -16,13 +16,17 @@ const dropInt64Format = (node: unknown): void => {
     delete record.format;
   }
 
-  Object.values(record).forEach(dropInt64Format);
+  // Keep the NUL exclusion readable in generated regex literals.
+  if (typeof record.pattern === "string") {
+    record.pattern = record.pattern.replaceAll("\\u0000", "\\x00");
+  }
+
+  Object.values(record).forEach(normalizeSchema);
 };
 
 export default defineConfig({
   input: process.env.OPENAPI_SPEC ?? "../dejaview-docs/api/openapi.yaml",
-  // The avatar client is generated separately from the same API specification.
-  output: { path: "src/shared/api/generated", clean: false },
-  parser: { patch: { input: dropInt64Format } },
+  output: { path: "src/shared/api/generated" },
+  parser: { patch: { input: normalizeSchema } },
   plugins: ["@hey-api/typescript", "zod"],
 });

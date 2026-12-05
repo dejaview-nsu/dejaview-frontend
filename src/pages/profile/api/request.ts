@@ -1,15 +1,10 @@
-import {
-  callApi,
-  type ListTypePath,
-  type ListUserMoviesData,
-  sendApiRequest,
-  zUserListPage,
-  zUserProfile,
-} from "@/shared/api";
+import { callApi, type ListUserMoviesData, sendApiRequest, zUserListPage, zUserProfile } from "@/shared/api";
+
+import { type ProfileList } from "../lib/tab";
 
 export type ListSort = NonNullable<NonNullable<ListUserMoviesData["query"]>["sort"]>;
 
-export type ListQuery = { list: ListTypePath; sort: ListSort; q: string; page: number };
+export type ListQuery = { list: ProfileList; sort: ListSort; q: string; page: number };
 
 export const getProfile = () => callApi({ method: "GET", path: "/users/me", schema: zUserProfile });
 
@@ -18,5 +13,7 @@ export const getListMovies = ({ list, sort, q, page }: ListQuery, signal: AbortS
 
   if (q) search.set("q", q);
 
-  return sendApiRequest({ method: "GET", path: `/users/me/lists/${list}?${search}`, schema: zUserListPage, signal });
+  const path = list === "ratings" ? "/users/me/ratings" : `/users/me/lists/${list}`;
+
+  return sendApiRequest({ method: "GET", path: `${path}?${search}`, schema: zUserListPage, signal });
 };

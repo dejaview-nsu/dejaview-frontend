@@ -31,16 +31,19 @@ export type {
   ListTypePath,
   ListUserMoviesData,
   MovieActor,
-  MovieCard,
+  MyReviewItem,
+  MyReviewsPage,
+  CreateReviewRequest,
+  UpdateReviewRequest,
   MovieReview,
   MovieReviewsPage,
   MovieSearchResult,
   SearchErrorCode,
   SearchResponse,
   SessionInfo,
+  SetMovieRatingData,
   UserListMovie,
   UserListPage,
-  UserMovieState,
   UserPasswordChangeRequest,
   UserProfile,
   UserSummary,
@@ -54,17 +57,27 @@ export {
   zAuthOidcProvider,
   zAuthPassword,
   zAuthUsername,
-  zMovieCard,
-  zMovieReviewsPage,
   zSearchResponse,
   zSessionInfo,
   zUserListMovie,
   zUserListPage,
-  zUserMovieState,
   zUserProfile,
 } from "./generated/zod.gen";
-export type { DeleteUserAvatarData, PutUserAvatarData } from "./generated/avatar";
-export { zPutUserAvatarResponse } from "./generated/avatar/zod.gen";
+export {
+  createMovieReview,
+  updateMovieReview,
+  deleteMovieReview,
+  setReviewReaction,
+  deleteReviewReaction,
+  getMyReviews,
+  zMovieReview,
+  zMovieReviewsPage,
+  type ReviewPayload,
+  type ReviewReaction,
+} from "./reviews";
+export { zMovieCard, zUserMovieState, type MovieCard, type UserMovieState } from "./movie-schemas";
+export type { DeleteUserAvatarData, PutUserAvatarData } from "./generated";
+export { zPutUserAvatarResponse } from "./generated/zod.gen";
 export { API_BASE_URL } from "./config";
 export type { ApiResponse, ErrorMessages } from "./parse-response";
 export {

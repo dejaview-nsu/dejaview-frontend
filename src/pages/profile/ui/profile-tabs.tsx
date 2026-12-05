@@ -1,4 +1,5 @@
 import { useUnit } from "effector-react";
+import { useLayoutEffect, useRef } from "react";
 import { type Key, Tab, TabList, TabPanel, Tabs } from "react-aria-components";
 
 import { cn } from "@/shared/lib/cn";
@@ -6,20 +7,53 @@ import { cn } from "@/shared/lib/cn";
 import { PROFILE_TEXTS } from "../config";
 import { isListTab, isProfileTab, PROFILE_TABS, type ProfileTab } from "../lib";
 import { $tab, tabSelected } from "../model";
-import { ComingSoon } from "./coming-soon";
 import { ListContent } from "./list-content";
+import { ReviewsContent } from "./reviews-content";
 import { SecurityPanel } from "./security-panel";
 
 const TabContent = ({ tab }: { tab: ProfileTab }) => {
   if (isListTab(tab)) return <ListContent list={tab} />;
 
+  if (tab === "reviews") return <ReviewsContent />;
+
   if (tab === "security") return <SecurityPanel />;
 
-  return <ComingSoon section={tab} />;
+  return null;
 };
 
 export const ProfileTabs = () => {
   const { tab, selectTab } = useUnit({ tab: $tab, selectTab: tabSelected });
+  const tabList = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const container = tabList.current;
+    if (!container) return;
+
+    const revealSelected = () => {
+      const selected = container.querySelector('[aria-selected="true"]');
+      if (!selected) return;
+
+      const viewport = container.getBoundingClientRect();
+      const item = selected.getBoundingClientRect();
+
+      if (item.left < viewport.left) container.scrollLeft += item.left - viewport.left;
+      else if (item.right > viewport.right) container.scrollLeft += item.right - viewport.right;
+    };
+
+    revealSelected();
+
+    const frame = requestAnimationFrame(revealSelected);
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(revealSelected);
+    if (observer) {
+      observer.observe(container);
+      for (const item of container.children) observer.observe(item);
+    }
+
+    return () => {
+      cancelAnimationFrame(frame);
+      observer?.disconnect();
+    };
+  }, [tab]);
 
   const handleSelectionChange = (key: Key) => {
     if (isProfileTab(key)) selectTab(key);
@@ -28,6 +62,7 @@ export const ProfileTabs = () => {
   return (
     <Tabs selectedKey={tab} onSelectionChange={handleSelectionChange} className="flex flex-col">
       <TabList
+        ref={tabList}
         aria-label={PROFILE_TEXTS.tabsLabel}
         className="-mx-4 flex overflow-x-auto border-b-2 border-divider px-4 md:mx-0 md:px-0"
       >

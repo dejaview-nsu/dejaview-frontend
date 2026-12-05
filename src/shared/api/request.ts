@@ -68,7 +68,9 @@ type RequestFailure = { params: ApiRequestConfig; error: unknown };
 const isUnauthorizedFailure = (
   failure: RequestFailure,
 ): failure is RequestFailure & { error: ApiError & { code: SessionErrorCode } } =>
-  (failure.params.onUnauthorized ?? "login") === "login" && isSessionError(failure.error);
+  !failure.params.signal?.aborted &&
+  (failure.params.onUnauthorized ?? "login") === "login" &&
+  isSessionError(failure.error);
 
 sample({
   clock: requestFx.fail,

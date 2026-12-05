@@ -129,6 +129,22 @@ describe("profile avatar", () => {
     expect(writes).toEqual([]);
   });
 
+  it("removes the uploaded photo from the session, profile and header", async () => {
+    decodeAs(300, 300);
+    const { scope, select, user, writes } = await setup();
+
+    select(png);
+    await waitFor(() => expect(profileImg()).toBeInTheDocument());
+    expect(menu().querySelector("img")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Удалить фото" }));
+    await waitFor(() => expect(menu().querySelector("img")).toBeNull());
+
+    expect(screen.queryByRole("img", { name: "Фото профиля movie_fan_42" })).not.toBeInTheDocument();
+    expect(scope.getState($$session.outputs.$user)?.avatar_url).toBeNull();
+    expect(writes.map(({ method }) => method)).toEqual(["PUT", "DELETE"]);
+  });
+
   it("uses a fresh image when the server returns the same link after each write", async () => {
     decodeAs(300, 300);
     const avatarUrl = "https://example.com/users/me/avatar?v=1";

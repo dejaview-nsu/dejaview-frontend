@@ -35,7 +35,7 @@ describe("movie list mock contract", () => {
   it("keeps both memberships independent, repeated additions stable, and deletion idempotent", async () => {
     const { request, login, state, list } = setup();
     await login();
-    expect(await state()).toEqual({ want_to_watch: false, watched: false });
+    expect(await state()).toEqual({ want_to_watch: false, watched: false, user_rating: null });
 
     for (const movieId of [157336, 603, 157336]) {
       expect(await request("PUT", `/users/me/lists/want_to_watch/${movieId}`)).toEqual({
@@ -45,12 +45,12 @@ describe("movie list mock contract", () => {
     }
     await request("PUT", "/users/me/lists/watched/157336");
 
-    expect(await state()).toEqual({ want_to_watch: true, watched: true });
+    expect(await state()).toEqual({ want_to_watch: true, watched: true, user_rating: null });
     expect((await list()).movies.map(({ movie_id }) => movie_id)).toEqual([603, 157336]);
     expect((await list()).total).toBe(2);
     await request("DELETE", "/users/me/lists/want_to_watch/157336");
     expect(await request("DELETE", "/users/me/lists/want_to_watch/157336")).toEqual({ status: 204, body: undefined });
-    expect(await state()).toEqual({ want_to_watch: false, watched: true });
+    expect(await state()).toEqual({ want_to_watch: false, watched: true, user_rating: null });
   });
 
   it("persists memberships across sessions without exposing another user's lists", async () => {
@@ -60,7 +60,7 @@ describe("movie list mock contract", () => {
     await request("POST", "/auth/logout");
     await login("second_user");
 
-    expect(await state()).toEqual({ want_to_watch: false, watched: false });
+    expect(await state()).toEqual({ want_to_watch: false, watched: false, user_rating: null });
     expect(await list("", "watched")).toEqual({ movies: [], total: 0 });
     await request("PUT", "/users/me/lists/want_to_watch/603");
     await request("POST", "/auth/logout");
@@ -69,8 +69,12 @@ describe("movie list mock contract", () => {
     const reloaded = createMockTransport({ storage, delays: NO_MOCK_DELAYS });
     const response = await reloaded({ method: "GET", path: "/users/me/movies/157336", timeouts: { response: 1000 } });
 
-    expect(zUserMovieState.parse(JSON.parse(response.bodyText))).toEqual({ want_to_watch: false, watched: true });
-    expect(await state(603)).toEqual({ want_to_watch: false, watched: false });
+    expect(zUserMovieState.parse(JSON.parse(response.bodyText))).toEqual({
+      want_to_watch: false,
+      watched: true,
+      user_rating: null,
+    });
+    expect(await state(603)).toEqual({ want_to_watch: false, watched: false, user_rating: null });
     expect((await request("GET", "/auth/session")).body.user.username).toBe("first_user");
   });
 
@@ -110,7 +114,7 @@ describe("movie list mock contract", () => {
       body: { code: "MOVIE_NOT_FOUND" },
     });
     expect(await request("DELETE", "/users/me/lists/watched/404404")).toEqual({ status: 204, body: undefined });
-    expect(await state(404404)).toEqual({ want_to_watch: false, watched: false });
+    expect(await state(404404)).toEqual({ want_to_watch: false, watched: false, user_rating: null });
   });
 
   it("does not commit failed or cancelled writes and permits a subsequent retry", async () => {
@@ -126,9 +130,9 @@ describe("movie list mock contract", () => {
     controller.abort();
 
     await expect(cancelled).rejects.toMatchObject({ name: "AbortError" });
-    expect(await state()).toEqual({ want_to_watch: false, watched: false });
+    expect(await state()).toEqual({ want_to_watch: false, watched: false, user_rating: null });
     await request("PUT", "/users/me/lists/watched/157336");
-    expect(await state()).toEqual({ want_to_watch: false, watched: true });
+    expect(await state()).toEqual({ want_to_watch: false, watched: true, user_rating: null });
   });
 
   it("expires the mock session without changing membership", async () => {
@@ -143,7 +147,7 @@ describe("movie list mock contract", () => {
     expect(storage.get(MOCK_STORAGE_KEYS.session)).toBeNull();
     storage.remove(MOCK_STORAGE_KEYS.listScenario);
     await login();
-    expect(await state()).toEqual({ want_to_watch: false, watched: false });
+    expect(await state()).toEqual({ want_to_watch: false, watched: false, user_rating: null });
   });
 
   it("does not apply a pending write to a different account after a session change", async () => {
@@ -155,8 +159,8 @@ describe("movie list mock contract", () => {
     await login("second_user");
 
     expect((await writing).status).toBe(401);
-    expect(await state()).toEqual({ want_to_watch: false, watched: false });
+    expect(await state()).toEqual({ want_to_watch: false, watched: false, user_rating: null });
     await login();
-    expect(await state()).toEqual({ want_to_watch: false, watched: false });
+    expect(await state()).toEqual({ want_to_watch: false, watched: false, user_rating: null });
   });
 });
