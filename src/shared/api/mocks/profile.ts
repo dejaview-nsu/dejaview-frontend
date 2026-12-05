@@ -3,6 +3,7 @@ import { TransportError } from "../transport/errors";
 import { COMMON_ERRORS } from "./fixtures";
 import { readMockLists } from "./lists";
 import { readUserRatings } from "./ratings";
+import { readMyReviewRecords } from "./reviews";
 import { clearMockSession, getMockUsername, hasMockSession } from "./session";
 import { MOCK_STORAGE_KEYS, type MockStorage } from "./storage";
 import { type MockHandler, mockResponse, wait } from "./utils";
@@ -62,7 +63,7 @@ export const userProfile: MockHandler = async ({ request, storage, delays }) => 
       watched_count: readMockLists(storage).watched.length,
       ratings_count: count,
       average_rating: count === 0 ? 0 : Math.round((sum / count) * 10) / 10,
-      reviews_count: rated ? 12 : 0,
+      reviews_count: readMyReviewRecords(storage).length,
     },
   };
 

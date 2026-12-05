@@ -18,7 +18,13 @@ export const ListToolbar = ({
   sort,
   hasAppliedSearch,
 }: {
-  model: ReturnType<typeof createProfileListFactory>;
+  model: {
+    outputs: Pick<ReturnType<typeof createProfileListFactory>["outputs"], "$draft">;
+    inputs: Pick<
+      ReturnType<typeof createProfileListFactory>["inputs"],
+      "draftChanged" | "searchSubmitted" | "searchCleared" | "sortSelected"
+    >;
+  };
   sort: ListSort;
   hasAppliedSearch: boolean;
 }) => {

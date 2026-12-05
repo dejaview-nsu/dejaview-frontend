@@ -2,6 +2,8 @@ export {
   $$changePassword,
   $$profile,
   $$profileLists,
+  $$profileReviews,
+  $$profileReviewEditor,
   $$signOutDialog,
   $$userProfile,
   $tab,

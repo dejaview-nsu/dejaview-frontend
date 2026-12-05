@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-import type { ListTypePath, UserListMovie, UserMovieState } from "../generated";
+import type { ListTypePath, UserListMovie } from "../generated";
+import type { UserMovieState } from "../movie-schemas";
 import { TransportError } from "../transport/errors";
 import { COMMON_ERRORS } from "./fixtures";
 import { findMockMovie } from "./movies";
@@ -88,7 +89,7 @@ const REMOVE_FAILURES: Record<string, Failure> = {
   session_expired: expireSession,
 };
 
-const toListMovie = (movieId: number, storage: MockStorage, userRating: number | null): UserListMovie | null => {
+export const toListMovie = (movieId: number, storage: MockStorage, userRating: number | null): UserListMovie | null => {
   const movie = findMockMovie(movieId);
 
   return movie

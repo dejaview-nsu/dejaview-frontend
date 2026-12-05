@@ -1,7 +1,6 @@
 import { Link } from "@effector/router-react";
 import { useUnit } from "effector-react";
 import { Bookmark, CircleAlert, Search, SearchX } from "lucide-react";
-import { useRef } from "react";
 
 import { MovieRatingButton } from "@/features/movie-rating";
 
@@ -13,8 +12,7 @@ import { Button, buttonVariants } from "@/shared/ui";
 import { PROFILE_TEXTS } from "../config";
 import { type ProfileList } from "../lib/tab";
 import { $$profileLists } from "../model";
-import { ListPagination } from "./list-pagination";
-import { ListToolbar } from "./list-toolbar";
+import { CollectionSection } from "./collection-section";
 import { RemoveButton } from "./remove-button";
 
 const gridStyle = "grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 md:gap-x-6 md:gap-y-8 lg:grid-cols-6";
@@ -119,37 +117,8 @@ const ListResults = ({ list }: { list: ProfileList }) => {
   );
 };
 
-export const ListContent = ({ list }: { list: ProfileList }) => {
-  const model = $$profileLists[list];
-  const { query, pages, status, fullTotal, selectPage } = useUnit({
-    query: model.outputs.$query,
-    pages: model.outputs.$pageCount,
-    status: model.outputs.$status,
-    fullTotal: model.outputs.$fullTotal,
-    selectPage: model.inputs.pageSelected,
-  });
-  const start = useRef<HTMLDivElement>(null);
-  const isEmpty = status === "ready" && fullTotal === 0;
-
-  return (
-    <div ref={start} className="scroll-mt-4" aria-busy={status === "loading"}>
-      {query && !isEmpty && (
-        <ListToolbar model={model} sort={query.sort} hasAppliedSearch={list === "ratings" || Boolean(query.q)} />
-      )}
-      <ListResults list={list} />
-
-      {query && pages > 0 && (
-        <ListPagination
-          page={Math.min(query.page, pages)}
-          total={pages}
-          onSelect={(page) => {
-            if (page === query.page || page < 1 || page > pages) return;
-
-            selectPage(page);
-            start.current?.scrollIntoView?.({ block: "start" });
-          }}
-        />
-      )}
-    </div>
-  );
-};
+export const ListContent = ({ list }: { list: ProfileList }) => (
+  <CollectionSection model={$$profileLists[list]}>
+    <ListResults list={list} />
+  </CollectionSection>
+);

@@ -1,4 +1,4 @@
-import type { ListMovieReviewsData, MovieCard, MovieReview } from "../generated";
+import type { MovieCard, MovieReview } from "../generated";
 import { TransportError } from "../transport/errors";
 import { COMMON_ERRORS, FOUND_RESULTS, TEXT_FOUND_RESULTS } from "./fixtures";
 import { movieRatingSummary, ratingScore, saveMockRating } from "./ratings";
@@ -18,13 +18,13 @@ export const REVIEW_SCENARIOS = ["found", "empty", "error"] as const;
 
 export const MOVIE_FIXTURE: MovieCard = {
   movie_id: 157336,
+  ratings_count: 0,
+  average_rating: null,
   title: "Интерстеллар",
   original_title: "Interstellar",
   year: 2014,
   age_rating: "12+",
   poster_url: "https://image.tmdb.org/t/p/w500/gEU2QniE6E77NI6lCU6MxlNBvIx.jpg",
-  average_rating: null,
-  ratings_count: 0,
   runtime_min: 169,
   overview:
     "Когда засуха, пыльные бури и вымирание растений приводят человечество к продовольственному кризису, группа исследователей отправляется через червоточину в космосе искать планету, пригодную для жизни.",
@@ -54,13 +54,13 @@ export const MOVIE_FIXTURE: MovieCard = {
 
 export const EMPTY_MOVIE_FIXTURE: MovieCard = {
   movie_id: 1000001,
+  ratings_count: 0,
+  average_rating: null,
   title: "Фильм без данных",
   original_title: "Film Without Data",
   year: null,
   age_rating: null,
   poster_url: null,
-  average_rating: null,
-  ratings_count: 0,
   runtime_min: null,
   overview: null,
   genres: [],
@@ -151,37 +151,4 @@ export const movieRating: MockHandler = async ({ request, storage, delays }) => 
   saveMockRating(storage, movieId, request.method === "PUT" ? score.data! : null);
 
   return mockResponse(204);
-};
-
-type ReviewSort = NonNullable<NonNullable<ListMovieReviewsData["query"]>["sort"]>;
-
-export const movieReviews: MockHandler = async ({ request, storage, delays }) => {
-  await wait(delays.jsonMs, request.signal);
-  const url = new URL(request.path, "http://localhost");
-  const scenario = storage.get(MOCK_STORAGE_KEYS.reviewScenario);
-
-  if (scenario === "error")
-    return mockResponse(500, { code: "INTERNAL_ERROR", message: "Произошла ошибка. Попробуйте позже", field: null });
-  if (
-    scenario === "empty" ||
-    storage.get(MOCK_STORAGE_KEYS.movieScenario) === "empty" ||
-    url.pathname.includes("/1000001/")
-  )
-    return mockResponse(200, { reviews: [], has_more: false });
-
-  const sort = (url.searchParams.get("sort") ?? "best") as ReviewSort;
-  const page = Number(url.searchParams.get("page") ?? "1");
-  const reviews = [...REVIEW_FIXTURES].sort((a, b) => {
-    if (sort === "oldest") return a.created_at.localeCompare(b.created_at);
-    if (sort === "newest") return b.created_at.localeCompare(a.created_at);
-
-    const difference = sort === "worst" ? b.dislikes - a.dislikes : b.likes - a.likes;
-
-    return difference || b.created_at.localeCompare(a.created_at);
-  });
-
-  return mockResponse(200, {
-    reviews: reviews.slice((page - 1) * 10, page * 10),
-    has_more: page * 10 < reviews.length,
-  });
 };

@@ -4,6 +4,7 @@ import { createEvent, createStore, sample } from "effector";
 import { createChangePasswordFactory } from "@/features/change-password";
 import { $$listRemoval, type ListRemoval } from "@/features/movie-lists";
 import { $$movieRating } from "@/features/movie-rating";
+import { createReviewEditor } from "@/features/review-editor";
 
 import { $$session, createAuthorizedRouteFactory } from "@/entities/session";
 
@@ -13,7 +14,7 @@ import { router, routes } from "@/shared/routes";
 
 import { PROFILE_TEXTS } from "../config";
 import { DEFAULT_PROFILE_TAB, isListTab, isProfileTab, LIST_TABS, parseProfileTab, type ProfileTab } from "../lib";
-import { createProfileListFactory } from "./list";
+import { createProfileListFactory, createProfileReviewsFactory } from "./list";
 import { createProfileFactory } from "./profile";
 import { createSignOutDialogFactory } from "./sign-out";
 
@@ -24,6 +25,8 @@ export const $$profileLists = {
   watched: invoke(createProfileListFactory),
   ratings: invoke(createProfileListFactory),
 };
+export const $$profileReviews = invoke(createProfileReviewsFactory);
+export const $$profileReviewEditor = invoke(createReviewEditor);
 export const $$changePassword = invoke(createChangePasswordFactory, {
   $hasPassword: $$session.outputs.$user.map((user) => user?.has_password ?? true),
 });
@@ -88,6 +91,44 @@ for (const list of LIST_TABS) {
   });
 }
 
+const reviewsEntered = sample({
+  clock: [readyRoute.opened, $tab],
+  source: { tab: $tab, opened: readyRoute.$isOpened, query: $$profileReviews.outputs.$query },
+  filter: ({ tab, opened }) => opened && tab === "reviews",
+  fn: ({ query }) => query,
+});
+
+sample({
+  clock: reviewsEntered,
+  filter: (query) => query === null,
+  fn: () => ({ list: "reviews" as const, sort: "newest" as const, q: "", page: 1 }),
+  target: $$profileReviews.inputs.opened,
+});
+
+sample({
+  clock: reviewsEntered,
+  filter: (query) => query !== null,
+  target: [$$profileReviews.inputs.refreshed, $$userProfile.inputs.refreshed],
+});
+
+sample({ clock: $tab, filter: (tab) => tab !== "reviews", target: $$profileReviewEditor.inputs.deactivated });
+
+sample({
+  clock: [$$profileReviewEditor.outputs.saved, $$profileReviewEditor.outputs.invalidated],
+  target: $$profileReviews.inputs.refreshed,
+});
+
+sample({
+  clock: $$profileReviewEditor.outputs.deleted,
+  fn: ({ movieId }) => ({ list: "reviews" as const, movieId }),
+  target: $$profileReviews.inputs.movieRemoved,
+});
+
+sample({
+  clock: [$$profileReviewEditor.outputs.deleted, $$profileReviewEditor.outputs.invalidated],
+  target: $$userProfile.inputs.refreshed,
+});
+
 sample({ clock: $tab, filter: (tab) => tab !== "security", target: $$changePassword.inputs.reset });
 
 sample({ clock: [$tab.updates, readyRoute.closed], target: $$movieRating.inputs.closed });
@@ -115,7 +156,13 @@ sample({
 
 sample({
   clock: readyRoute.closed,
-  target: [$$userProfile.inputs.closed, $$changePassword.inputs.reset, $$signOutDialog.inputs.closed],
+  target: [
+    $$userProfile.inputs.closed,
+    $$profileReviews.inputs.closed,
+    $$profileReviewEditor.inputs.deactivated,
+    $$changePassword.inputs.reset,
+    $$signOutDialog.inputs.closed,
+  ],
 });
 
 sample({

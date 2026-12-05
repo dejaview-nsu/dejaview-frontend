@@ -1,9 +1,7 @@
 import { useUnit } from "effector-react";
-import { Check, MessageSquare } from "lucide-react";
+import { Check } from "lucide-react";
 
-import { $$session } from "@/entities/session";
-
-import { cn } from "@/shared/lib/cn";
+import { cn } from "@/shared/lib";
 import { Button, buttonVariants } from "@/shared/ui";
 
 import { $$movieLists } from "../model/page";
@@ -71,29 +69,5 @@ export const MovieActions = () => {
         </div>
       )}
     </div>
-  );
-};
-
-export const MovieReviewAction = () => {
-  const { status, loginPressed } = useUnit({
-    status: $$session.outputs.$status,
-    loginPressed: $$session.inputs.loginPressed,
-  });
-
-  return (
-    <section
-      aria-labelledby="movie-own-review-title"
-      className="flex flex-wrap items-center justify-between gap-5 border-t-2 border-dashed border-divider pt-8"
-    >
-      <div className="flex flex-col gap-3">
-        <h2 id="movie-own-review-title" className="font-heading text-mobile-heading-2 font-bold md:text-heading-2">
-          Ваш отзыв
-        </h2>
-        <p className="text-sm leading-relaxed text-muted">Возможность написать отзыв скоро появится.</p>
-      </div>
-      <Button variant="brand-secondary" isDisabled={status !== "guest"} onPress={() => loginPressed()}>
-        <MessageSquare size={20} aria-hidden="true" /> Написать отзыв
-      </Button>
-    </section>
   );
 };

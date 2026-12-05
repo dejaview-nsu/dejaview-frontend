@@ -7,16 +7,18 @@ import { cn } from "@/shared/lib/cn";
 import { PROFILE_TEXTS } from "../config";
 import { isListTab, isProfileTab, PROFILE_TABS, type ProfileTab } from "../lib";
 import { $tab, tabSelected } from "../model";
-import { ComingSoon } from "./coming-soon";
 import { ListContent } from "./list-content";
+import { ReviewsContent } from "./reviews-content";
 import { SecurityPanel } from "./security-panel";
 
 const TabContent = ({ tab }: { tab: ProfileTab }) => {
   if (isListTab(tab)) return <ListContent list={tab} />;
 
+  if (tab === "reviews") return <ReviewsContent />;
+
   if (tab === "security") return <SecurityPanel />;
 
-  return <ComingSoon section={tab} />;
+  return null;
 };
 
 export const ProfileTabs = () => {

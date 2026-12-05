@@ -10,8 +10,12 @@ import { isSessionError } from "@/shared/api";
 import { routes } from "@/shared/routes";
 
 import { createMoviePageFactory } from "./movie";
+import { createMovieReviewActions } from "./review-actions";
+import { createMovieReviewReactions } from "./review-reactions";
 
 export const $$movie = invoke(createMoviePageFactory);
+export const $$reviewActions = invoke(createMovieReviewActions, $$movie);
+export const $$reviewReactions = invoke(createMovieReviewReactions, $$movie);
 export const $$movieLists = invoke(createMovieListsFactory);
 
 export const ratingSelected = createEvent<number | null>();

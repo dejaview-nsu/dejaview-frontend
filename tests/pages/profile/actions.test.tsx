@@ -178,8 +178,11 @@ describe("profile sign out", () => {
   });
 });
 
-describe("profile features that are not ready yet", () => {
-  it("shows a placeholder on the reviews tab without loading a list", async () => {
+describe("profile collections and remaining actions", () => {
+  it.each([
+    { tab: "ratings", name: "Мои оценки" },
+    { tab: "reviews", name: "Мои отзывы" },
+  ])("loads the $tab collection instead of a placeholder", async ({ tab, name }) => {
     const storage = signedInStorage();
     const mock = createMockTransport({ storage, delays: NO_MOCK_DELAYS });
     const paths: string[] = [];
@@ -193,14 +196,15 @@ describe("profile features that are not ready yet", () => {
     const user = userEventSetup();
 
     await screen.findByRole("heading", { name: "Список пуст" });
-    await user.click(screen.getByRole("tab", { name: "Мои отзывы" }));
+    await user.click(screen.getByRole("tab", { name }));
 
-    expect(scope.getState(router.$query)).toEqual({ tab: "reviews" });
+    expect(scope.getState(router.$query)).toEqual({ tab });
 
     const panel = within(screen.getByRole("tabpanel"));
 
-    expect(panel.getByRole("heading", { name: "Скоро будет готово" })).toBeInTheDocument();
-    expect(panel.getByText("Отзывы появятся в следующем обновлении")).toBeInTheDocument();
+    expect(panel.getByRole("heading", { name: "Список пуст" })).toBeInTheDocument();
+    expect(panel.queryByRole("heading", { name: "Скоро будет готово" })).not.toBeInTheDocument();
+    expect(paths.filter((path) => path.startsWith(`/users/me/${tab}?`))).toHaveLength(1);
     expect(paths.filter((path) => path.startsWith("/users/me/lists"))).toHaveLength(1);
   });
 

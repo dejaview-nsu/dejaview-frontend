@@ -349,8 +349,8 @@ export const zReviewFields = z.object({
         'neutral',
         'negative'
     ]).optional(),
-    title: z.string().max(150).regex(/^[^ ]*$/).nullish(),
-    body: z.string().min(300).max(10000).regex(/^[^ ]*$/).optional()
+    title: z.string().max(150).regex(/^[^\x00]*$/).nullish(),
+    body: z.string().min(300).max(10000).regex(/^[^\x00]*$/).optional()
 });
 
 export const zCreateReviewRequest = zReviewFields.and(z.record(z.string(), z.unknown()));
