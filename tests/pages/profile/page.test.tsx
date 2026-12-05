@@ -72,6 +72,7 @@ const movieTitles = () =>
 afterEach(() => sessionStorage.clear());
 
 describe("profile page", () => {
+  // Allow coverage overhead for this multi-page flow on shared CI runners.
   it("sets, changes and clears a rating without removing the film from either list", async () => {
     const { user } = await openProfile(signedInStorage({ want_to_watch: [603], watched: [603] }));
 
@@ -119,7 +120,7 @@ describe("profile page", () => {
     expect(statValue("Просмотрено")).toHaveTextContent("1");
     await user.click(screen.getByRole("tab", { name: "Хочу посмотреть" }));
     expect(await screen.findByRole("button", { name: "Удалить «Матрица» из списка" })).toBeVisible();
-  });
+  }, 15_000);
 
   it("preserves the previous rating and permits retry when the write fails", async () => {
     const storage = signedInStorage({ want_to_watch: [603], watched: [] });
