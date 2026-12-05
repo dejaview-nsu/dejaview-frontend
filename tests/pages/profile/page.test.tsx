@@ -303,19 +303,30 @@ describe("profile page", () => {
     const search = await screen.findByRole("textbox", { name: "Поиск по названию" });
     const requests = () =>
       transport.mock.calls.map(([request]) => request.path).filter((path) => path.startsWith("/users/me/lists/"));
+    const clearInput = () => screen.getByRole("button", { name: "Очистить поле поиска" });
 
+    expect(screen.queryByRole("button", { name: "Очистить поле поиска" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Название, А-Я" }));
     await screen.findByRole("heading", { name: "Матрица" });
     const beforeTyping = requests().length;
     fireEvent.change(search, { target: { value: "мА" } });
     fireEvent.change(search, { target: { value: "мАтР" } });
+    expect(clearInput()).toBeVisible();
     expect(requests()).toHaveLength(beforeTyping);
     await user.click(screen.getByRole("button", { name: "Найти" }));
     await waitFor(() => expect(movieTitles()).toEqual(["Матрица"]));
     expect(requests().at(-1)).toContain("sort=title_asc&page=1&q=");
 
+    const afterSearch = requests();
+    expect(clearInput()).toBeVisible();
+    await user.click(search);
+    expect(search).toHaveFocus();
+    expect(search).toHaveValue("мАтР");
+    expect(clearInput()).toBeVisible();
+
     fireEvent.change(search, { target: { value: "Матрица" } });
-    search.focus();
+    expect(clearInput()).toBeVisible();
+    expect(requests()).toEqual(afterSearch);
     await user.keyboard("{Enter}");
     await waitFor(() => expect(requests().at(-1)).toContain(encodeURIComponent("Матрица")));
     await screen.findByRole("heading", { name: "Матрица" });
@@ -324,9 +335,10 @@ describe("profile page", () => {
     await screen.findByRole("heading", { name: "Ничего не найдено" });
     expect(movieTitles()).toEqual([]);
 
-    await user.click(screen.getAllByRole("button", { name: "Очистить" }).at(-1)!);
+    await user.click(screen.getByRole("button", { name: "Очистить" }));
     await waitFor(() => expect(movieTitles()).toEqual(["Интерстеллар", "Матрица"]));
     expect(search).toHaveValue("");
+    expect(screen.queryByRole("button", { name: "Очистить поле поиска" })).not.toBeInTheDocument();
     expect(requests().at(-1)).toBe("/users/me/lists/want_to_watch?sort=title_asc&page=1");
   });
 

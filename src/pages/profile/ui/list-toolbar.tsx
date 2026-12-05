@@ -60,17 +60,16 @@ export const ListToolbar = ({
             value={draft}
             onChange={(event) => changeDraft(event.currentTarget.value)}
           />
-          <button
-            type="button"
-            aria-label="Очистить"
-            className={cn(
-              "grid size-11 shrink-0 place-items-center focus-visible:outline-2 focus-visible:outline-link",
-              hasAppliedSearch && "md:hidden",
-            )}
-            onClick={() => clear()}
-          >
-            <X size={20} aria-hidden="true" />
-          </button>
+          {draft.length > 0 && (
+            <button
+              type="button"
+              aria-label="Очистить поле поиска"
+              className="grid size-11 shrink-0 place-items-center focus-visible:outline-2 focus-visible:outline-link"
+              onClick={() => clear()}
+            >
+              <X size={20} aria-hidden="true" />
+            </button>
+          )}
         </div>
 
         <Button type="submit" variant="brand" className="w-60 max-w-full md:w-auto">
