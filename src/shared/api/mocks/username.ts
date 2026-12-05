@@ -1,4 +1,4 @@
-import { zChangeUsernameBody } from "../generated/username/zod.gen";
+import { zChangeUsernameBody } from "../generated/zod.gen";
 import { TransportError } from "../transport/errors";
 import { COMMON_ERRORS, SESSION_USER } from "./fixtures";
 import { REVIEW_FIXTURES } from "./movies";

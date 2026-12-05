@@ -2,6 +2,8 @@ import type { UserProfile } from "../generated";
 import { TransportError } from "../transport/errors";
 import { COMMON_ERRORS } from "./fixtures";
 import { readMockLists } from "./lists";
+import { readUserRatings } from "./ratings";
+import { readMyReviewRecords } from "./reviews";
 import { clearMockSession, getMockUsername, hasMockSession } from "./session";
 import { MOCK_STORAGE_KEYS, type MockStorage } from "./storage";
 import { type MockHandler, mockResponse, wait } from "./utils";
@@ -49,15 +51,19 @@ export const userProfile: MockHandler = async ({ request, storage, delays }) => 
     throw new TransportError(scenario === "TIMEOUT" ? "timeout" : "network");
 
   const rated = scenario === "rated";
+  const scores = Object.values(readUserRatings(storage));
+  const count = (rated ? 38 : 0) + scores.length;
+  const sum = scores.reduce((total, score) => total + score, rated ? 38 * 7.8 : 0);
+
   const profile: UserProfile = {
     username: getMockUsername(storage),
     birth_year: 2001,
     registered_at: "2026-09-14T09:00:00Z",
     stats: {
       watched_count: readMockLists(storage).watched.length,
-      ratings_count: rated ? 38 : 0,
-      average_rating: rated ? 7.8 : 0,
-      reviews_count: rated ? 12 : 0,
+      ratings_count: count,
+      average_rating: count === 0 ? 0 : Math.round((sum / count) * 10) / 10,
+      reviews_count: readMyReviewRecords(storage).length,
     },
   };
 

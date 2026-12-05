@@ -1,15 +1,16 @@
-import { allSettled } from "effector";
+import { allSettled, scopeBind } from "effector";
 import { describe, expect, it, vi } from "vitest";
 
 import {
   $$changePassword,
-  $$listRemoval,
   $$profile,
   $$profileLists,
   $$signOutDialog,
   $$userProfile,
   tabSelected,
 } from "@/pages/profile/model";
+
+import { $$listRemoval } from "@/features/movie-lists";
 
 import { $$session } from "@/entities/session";
 
@@ -18,7 +19,7 @@ import { createMockTransport, MOCK_STORAGE_KEYS, NO_MOCK_DELAYS } from "@/shared
 import { router, routes } from "@/shared/routes";
 
 import { createControlledTransport, jsonResponse } from "../../controlled-transport";
-import { createTestMockStorage, setupSessionScope } from "../../session-scope";
+import { createTestMockStorage, sessionInfo, setupSessionScope } from "../../session-scope";
 
 const setupProfile = async () => {
   const storage = createTestMockStorage();
@@ -34,6 +35,84 @@ const setupProfile = async () => {
 };
 
 const { want_to_watch: $$wantToWatch, watched: $$watched } = $$profileLists;
+
+describe("profile removal across navigation", () => {
+  const setupRemoval = async () => {
+    const storage = createTestMockStorage();
+    storage.set(MOCK_STORAGE_KEYS.session, "authenticated");
+    storage.set(`${MOCK_STORAGE_KEYS.lists}:movie_fan_42`, JSON.stringify({ want_to_watch: [603], watched: [] }));
+    const mock = createMockTransport({ storage, delays: NO_MOCK_DELAYS });
+    const deletion = createControlledTransport({ ignoreAbort: true });
+    const transport: Transport = (request) =>
+      request.method === "DELETE" ? deletion.transport(request) : mock(request);
+    const { scope } = await setupSessionScope({ authenticated: true, transport });
+    await allSettled(routes.profile.open, { scope, params: undefined });
+    const removing = allSettled($$listRemoval.inputs.removePressed, {
+      scope,
+      params: { list: "want_to_watch", movieId: 603 },
+    });
+    await deletion.waitForCalls(1);
+
+    return { scope, removing, deletion, mock, storage };
+  };
+
+  it("reconciles an early return after the pending DELETE completes", async () => {
+    const { scope, removing, deletion, mock } = await setupRemoval();
+
+    scopeBind(routes.home.open, { scope })();
+    await vi.waitFor(() => expect(scope.getState($$wantToWatch.outputs.$query)).toBeNull());
+    expect(deletion.current().request.signal?.aborted).toBe(false);
+
+    scopeBind(routes.profile.open, { scope })();
+    await vi.waitFor(() =>
+      expect(scope.getState($$wantToWatch.outputs.$movies).map((movie) => movie.movie_id)).toEqual([603]),
+    );
+    expect(scope.getState($$listRemoval.outputs.$pending)).toEqual([{ list: "want_to_watch", movieId: 603 }]);
+    scopeBind($$listRemoval.inputs.removePressed, { scope })({ list: "want_to_watch", movieId: 603 });
+    expect(deletion.calls).toHaveLength(1);
+
+    deletion.current().resolve(await mock(deletion.current().request));
+    await removing;
+
+    expect(scope.getState($$wantToWatch.outputs.$movies)).toEqual([]);
+    expect(scope.getState($$wantToWatch.outputs.$total)).toBe(0);
+    expect(scope.getState($$listRemoval.outputs.$pending)).toEqual([]);
+  });
+
+  it.each([204, 401])("ignores an old session's late DELETE response (%s)", async (status) => {
+    const { scope, removing, deletion, storage } = await setupRemoval();
+
+    scopeBind($$session.inputs.signedOut, { scope })();
+    await vi.waitFor(() => expect(scope.getState(router.$path)).toBe("/"));
+    expect(deletion.current().request.signal?.aborted).toBe(true);
+
+    storage.set(MOCK_STORAGE_KEYS.sessionUser, "new_user");
+    storage.set(`${MOCK_STORAGE_KEYS.lists}:new_user`, JSON.stringify({ want_to_watch: [603], watched: [] }));
+    scopeBind($$session.inputs.sessionCreated, { scope })({
+      ...sessionInfo,
+      user: { ...sessionInfo.user, username: "new_user" },
+    });
+    scopeBind(routes.profile.open, { scope })();
+    await vi.waitFor(() =>
+      expect(scope.getState($$wantToWatch.outputs.$movies).map((movie) => movie.movie_id)).toEqual([603]),
+    );
+
+    deletion.current().resolve(
+      status === 204
+        ? jsonResponse(204, "")
+        : jsonResponse(401, {
+            code: "SESSION_EXPIRED",
+            message: "Сессия истекла",
+            field: null,
+          }),
+    );
+    await removing;
+
+    expect(scope.getState($$session.outputs.$user)?.username).toBe("new_user");
+    expect(scope.getState($$wantToWatch.outputs.$movies).map((movie) => movie.movie_id)).toEqual([603]);
+    expect(scope.getState(router.$path)).toBe("/profile");
+  });
+});
 
 describe("profile route guard", () => {
   it("redirects guest to login with return path and replaces history entry", async () => {

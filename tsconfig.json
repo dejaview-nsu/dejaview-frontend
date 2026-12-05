@@ -30,7 +30,6 @@
     "vitest.config.ts",
     "eslint.config.ts",
     "openapi-ts.config.ts",
-    "openapi-username.config.ts",
     "tooling"
   ]
 }

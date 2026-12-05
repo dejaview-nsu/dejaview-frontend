@@ -28,6 +28,23 @@ const load = async ({ $$model, scope, transport }: ReturnType<typeof setup>) => 
 };
 
 describe("movie page requests", () => {
+  it("keeps the card from rating synchronization over an older movie response", async () => {
+    const { $$model, scope, transport } = setup();
+    const loading = allSettled($$model.inputs.opened, { scope, params: "157336" });
+    await transport.waitForCalls(1);
+
+    const card = { ...MOVIE_FIXTURE, average_rating: 9, ratings_count: 1 };
+    const syncing = allSettled($$model.inputs.ratingsUpdated, { scope, params: card });
+    await transport.waitForCalls(2);
+    expect(transport.calls[0].request.signal?.aborted).toBe(true);
+
+    transport.calls[0].resolve(jsonResponse(200, MOVIE_FIXTURE));
+    transport.calls[1].resolve(jsonResponse(200, { reviews: [], has_more: false }));
+    await Promise.all([loading, syncing]);
+
+    expect(scope.getState($$model.outputs.$movie)).toEqual(card);
+  });
+
   it("loads the public card before requesting the first ten best reviews", async () => {
     const context = setup();
     const { $$model, scope, transport } = context;
@@ -123,6 +140,44 @@ describe("movie page requests", () => {
 });
 
 describe("movie reviews", () => {
+  it("keeps the owner's review on load-more and sort, and clears it when the viewer changes", async () => {
+    const { $$model, scope, transport } = setup();
+    const $$reviews = $$model.$$reviews;
+    const ownReview = { ...REVIEW_FIXTURES[0], review_id: 501, username: "current-user" };
+
+    const loadOwn = allSettled($$reviews.inputs.opened, { scope, params: "157336" });
+    await transport.waitForCalls(1);
+    transport.current().resolve(
+      jsonResponse(200, {
+        reviews: [REVIEW_FIXTURES[1]],
+        own_review: ownReview,
+        has_more: true,
+      }),
+    );
+    await loadOwn;
+    expect(scope.getState($$reviews.outputs.$ownReview)).toEqual(ownReview);
+
+    const more = allSettled($$reviews.inputs.morePressed, { scope });
+    await transport.waitForCalls(2);
+    transport.current().resolve(jsonResponse(200, { reviews: [REVIEW_FIXTURES[2]], has_more: false }));
+    await more;
+    expect(scope.getState($$reviews.outputs.$ownReview)).toEqual(ownReview);
+
+    const sorting = allSettled($$reviews.inputs.sortChanged, { scope, params: "newest" });
+    await transport.waitForCalls(3);
+    expect(scope.getState($$reviews.outputs.$ownReview)).toEqual(ownReview);
+    const refresh = allSettled($$reviews.inputs.refreshed, { scope });
+    await transport.waitForCalls(4);
+    expect(transport.calls[2].request.signal?.aborted).toBe(true);
+    expect(scope.getState($$reviews.outputs.$ownReview)).toBeNull();
+    expect(scope.getState($$reviews.outputs.$ownershipLoaded)).toBe(false);
+    transport.calls[3].resolve(jsonResponse(200, { reviews: [], has_more: false }));
+    transport.calls[2].resolve(jsonResponse(200, { own_review: ownReview, reviews: [], has_more: false }));
+    await Promise.all([sorting, refresh]);
+    expect(scope.getState($$reviews.outputs.$ownReview)).toBeNull();
+    expect(scope.getState($$reviews.outputs.$ownershipLoaded)).toBe(true);
+  });
+
   it("appends pages, removes duplicates and stops at has_more=false", async () => {
     const context = setup();
     const { $$model, scope, transport } = context;

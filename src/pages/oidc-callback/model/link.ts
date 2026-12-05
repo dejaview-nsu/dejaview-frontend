@@ -2,6 +2,7 @@ import { createFactory, invoke } from "@withease/factories";
 import { combine, createEvent, createStore, sample } from "effector";
 import { readonly } from "patronum";
 
+import { createLoginCaptchaFactory } from "@/features/login-captcha";
 import { createResendConfirmationFactory } from "@/features/resend-confirmation";
 
 import { $$session, getLoginErrorMessages } from "@/entities/session";
@@ -33,11 +34,14 @@ export const createOidcLinkFactory = createFactory(() => {
     checked && password.length === 0 ? LOGIN_MESSAGES.passwordRequired : null,
   );
 
-  const accepted = sample({
+  const $$captcha = invoke(createLoginCaptchaFactory, { $login: $email, failed: loginFailed, reset });
+
+  sample({
     clock: submitted,
     source: { email: $email, password: $password, pending: $pending },
     filter: ({ password, pending }) => !pending && password.length > 0,
     fn: ({ email, password }) => ({ login: email, password }),
+    target: $$captcha.inputs.requested,
   });
 
   sample({ clock: emailReceived, target: $email });
@@ -56,13 +60,13 @@ export const createOidcLinkFactory = createFactory(() => {
     target: $focusRequest,
   });
 
-  sample({ clock: accepted, fn: () => [], target: $serverMessages });
+  sample({ clock: $$captcha.outputs.accepted, fn: () => [], target: $serverMessages });
 
-  sample({ clock: accepted, fn: () => false, target: $emailNotConfirmed });
+  sample({ clock: $$captcha.outputs.accepted, fn: () => false, target: $emailNotConfirmed });
 
-  sample({ clock: accepted, target: $$session.inputs.signedIn });
+  sample({ clock: $$captcha.outputs.accepted, target: $$session.inputs.signedIn });
 
-  sample({ clock: accepted, target: $$resend.inputs.reset });
+  sample({ clock: $$captcha.outputs.accepted, target: $$resend.inputs.reset });
 
   sample({
     clock: $$session.outputs.$loginError,
@@ -109,10 +113,13 @@ export const createOidcLinkFactory = createFactory(() => {
 
   sample({ clock: reset, target: $$resend.inputs.reset });
 
+  sample({ clock: reset, target: $$session.inputs.signInCancelled });
+
   return {
     inputs: { emailReceived, passwordChanged, passwordBlurred, submitted, reset },
 
     outputs: {
+      $$captcha,
       $$resend,
       $email: readonly($email),
       $password: readonly($password),

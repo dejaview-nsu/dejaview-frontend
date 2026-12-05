@@ -3,6 +3,7 @@ import { useUnit } from "effector-react";
 import { CircleAlert, LoaderCircle, LockKeyhole, RotateCwClock, TriangleAlert } from "lucide-react";
 import { useEffect, useRef } from "react";
 
+import { LoginCaptcha } from "@/features/login-captcha";
 import { OidcButtons } from "@/features/oidc-sign-in";
 import { ResendControls } from "@/features/resend-confirmation";
 
@@ -30,6 +31,7 @@ export const LoginForm = ({
     messages,
     pending,
     oidcPending,
+    captchaBlocked,
     locked,
     accountBlocked,
     focusRequest,
@@ -43,6 +45,7 @@ export const LoginForm = ({
     errors: model.outputs.$errors,
     messages: model.outputs.$messages,
     pending: model.outputs.$pending,
+    captchaBlocked: model.outputs.$$captcha.outputs.$blocked,
     oidcPending: model.outputs.$$oidcStart.outputs.$pending,
     locked: model.outputs.$locked,
     accountBlocked: model.outputs.$accountBlocked,
@@ -166,10 +169,12 @@ export const LoginForm = ({
         >
           {LOGIN_MESSAGES.forgotPassword}
         </Link>
+        {!pending && <LoginCaptcha model={model.outputs.$$captcha} />}
+
         <Button
           type="submit"
           variant={pending ? "brand-loading" : "brand"}
-          isDisabled={pending || locked || oidcPending}
+          isDisabled={pending || locked || oidcPending || captchaBlocked}
           aria-busy={pending}
           className="w-full tracking-[1.5px]"
         >

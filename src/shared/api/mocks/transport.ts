@@ -1,8 +1,9 @@
 import type { Transport } from "../transport/types";
 import { AUTH_ROUTES } from "./auth";
 import { userMovieLists } from "./lists";
-import { movieCard, movieReviews } from "./movies";
+import { movieCard, movieRating } from "./movies";
 import { userProfile } from "./profile";
+import { movieReviews, myReviews, writeReview, writeReviewReaction } from "./reviews";
 import { createSearchHandler } from "./search";
 import type { MockStorage } from "./storage";
 import { textSearch } from "./text-search";
@@ -27,12 +28,25 @@ export const createMockTransport =
 
     if (request.method === "GET" && /^\/movies\/[^/?]+$/.test(request.path)) handler = movieCard;
     if (request.method === "GET" && /^\/movies\/[^/?]+\/reviews(?:\?|$)/.test(request.path)) handler = movieReviews;
+    if ((request.method === "PUT" || request.method === "DELETE") && /^\/movies\/[^/?]+\/rating$/.test(request.path))
+      handler = movieRating;
     if (
       (request.method === "GET" && /^\/users\/me\/(?:movies|lists)\/[^/?]+(?:\?|$)/.test(request.path)) ||
+      (request.method === "GET" && /^\/users\/me\/ratings(?:\?|$)/.test(request.path)) ||
       ((request.method === "PUT" || request.method === "DELETE") &&
         /^\/users\/me\/lists\/[^/?]+\/[^/?]+$/.test(request.path))
     )
       handler = userMovieLists;
+
+    if (request.method === "GET" && /^\/users\/me\/reviews(?:\?|$)/.test(request.path)) handler = myReviews;
+    if (
+      (request.method === "POST" && /^\/movies\/[^/?]+\/reviews$/.test(request.path)) ||
+      ((request.method === "PATCH" || request.method === "DELETE") && /^\/reviews\/[^/?]+$/.test(request.path))
+    )
+      handler = writeReview;
+
+    if ((request.method === "PUT" || request.method === "DELETE") && /^\/reviews\/[^/?]+\/reaction$/.test(request.path))
+      handler = writeReviewReaction;
 
     if (!handler) {
       console.warn(`Заглушки: нет заглушки для ${route}`);

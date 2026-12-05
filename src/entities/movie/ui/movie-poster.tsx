@@ -10,13 +10,14 @@ export const MoviePoster = ({
 }: {
   url: string | null;
   title: string;
-  variant?: "card" | "detail" | "tile";
+  variant?: "card" | "detail" | "tile" | "thumbnail";
 }) => {
   const [failed, setFailed] = useState(false);
   const className = cn(
     "mx-auto aspect-[2/3] w-full shrink-0 object-cover",
     variant === "card" && "max-w-[200px] rounded-sm",
     variant === "detail" && "border-2 border-border-strong shadow-hard-lg",
+    variant === "thumbnail" && "border-2 border-border-strong bg-poster-placeholder",
   );
 
   if (!url || failed)
@@ -26,11 +27,16 @@ export const MoviePoster = ({
         aria-label={`Нет постера фильма «${title}»`}
         className={cn(
           className,
-          "flex flex-col items-center justify-center gap-3 bg-poster-placeholder p-6 text-center text-sm text-on-dark",
+          "flex flex-col items-center justify-center gap-3 bg-poster-placeholder text-center text-sm text-on-dark",
+          variant !== "thumbnail" && "p-6",
         )}
       >
-        <Film size={40} aria-hidden="true" />
-        <span>Нет постера</span>
+        {variant !== "thumbnail" && (
+          <>
+            <Film size={40} aria-hidden="true" />
+            <span>Нет постера</span>
+          </>
+        )}
       </div>
     );
   return <img className={className} src={url} alt={`Постер фильма «${title}»`} onError={() => setFailed(true)} />;
