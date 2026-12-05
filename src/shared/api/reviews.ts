@@ -1,6 +1,12 @@
 import { z } from "zod";
 
-import type { CreateReviewRequest, ListMyReviewsData, MovieReview, UpdateReviewRequest } from "./generated";
+import type {
+  CreateReviewRequest,
+  ListMyReviewsData,
+  MovieReview,
+  SetReviewReactionData,
+  UpdateReviewRequest,
+} from "./generated";
 import {
   zMovieReviewsPage as generatedMovieReviews,
   zMyReviewsPage as generatedMyReviews,
@@ -32,6 +38,7 @@ const zMyReviewsPage = generatedMyReviews.extend({
 });
 
 export type ReviewPayload = CreateReviewRequest & Pick<MovieReview, "body" | "verdict">;
+export type ReviewReaction = SetReviewReactionData["body"]["reaction"];
 type MyReviewsSort = NonNullable<NonNullable<ListMyReviewsData["query"]>["sort"]>;
 
 export const createMovieReview = ({
@@ -57,6 +64,26 @@ export const updateMovieReview = ({
 
 export const deleteMovieReview = ({ reviewId, signal }: { reviewId: number; signal: AbortSignal }) =>
   sendApiRequest({ method: "DELETE", path: `/reviews/${reviewId}`, schema: zNoContent, signal });
+
+export const setReviewReaction = ({
+  reviewId,
+  reaction,
+  signal,
+}: {
+  reviewId: number;
+  reaction: ReviewReaction;
+  signal: AbortSignal;
+}) =>
+  sendApiRequest({
+    method: "PUT",
+    path: `/reviews/${reviewId}/reaction`,
+    body: { reaction },
+    schema: zNoContent,
+    signal,
+  });
+
+export const deleteReviewReaction = ({ reviewId, signal }: { reviewId: number; signal: AbortSignal }) =>
+  sendApiRequest({ method: "DELETE", path: `/reviews/${reviewId}/reaction`, schema: zNoContent, signal });
 
 export const getMyReviews = ({
   page,

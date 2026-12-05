@@ -332,7 +332,8 @@ export const zMovieReview = z.object({
     title: z.string().min(1).max(150).nullable(),
     body: z.string().min(300).max(10000),
     likes: z.int().gte(0),
-    dislikes: z.int().gte(0)
+    dislikes: z.int().gte(0),
+    my_reaction: z.enum(['like', 'dislike']).nullish()
 });
 
 export const zMovieReviewsPage = z.object({
@@ -602,6 +603,28 @@ export const zUpdateMyReviewPath = z.object({
  * Отзыв сохранён.
  */
 export const zUpdateMyReviewResponse = zMovieReview;
+
+export const zRemoveReviewReactionPath = z.object({
+    review_id: z.int().gte(1)
+});
+
+/**
+ * У пользователя нет реакции на отзыв.
+ */
+export const zRemoveReviewReactionResponse = z.void();
+
+export const zSetReviewReactionBody = z.object({
+    reaction: z.enum(['like', 'dislike'])
+});
+
+export const zSetReviewReactionPath = z.object({
+    review_id: z.int().gte(1)
+});
+
+/**
+ * Реакция установлена.
+ */
+export const zSetReviewReactionResponse = z.void();
 
 export const zListMyReviewsQuery = z.object({
     sort: z.enum([

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import type { MovieReview, MyReviewItem } from "../generated";
+import { zSetReviewReactionBody } from "../generated/zod.gen";
 import { zMovieReview } from "../reviews";
 import { COMMON_ERRORS } from "./fixtures";
 import { toListMovie } from "./lists";
@@ -11,6 +12,35 @@ import { type MockHandler, mockResponse, wait } from "./utils";
 
 const recordsSchema = z.array(z.object({ movieId: z.number(), review: zMovieReview }));
 type StoredReview = z.infer<typeof recordsSchema>[number];
+
+const reactionsSchema = z.array(
+  z.object({ reviewId: z.number(), username: z.string(), reaction: z.enum(["like", "dislike"]) }),
+);
+type StoredReaction = z.infer<typeof reactionsSchema>[number];
+
+const readReactions = (storage: MockStorage): StoredReaction[] => {
+  try {
+    const data = reactionsSchema.safeParse(JSON.parse(storage.get(MOCK_STORAGE_KEYS.reviewReactions) ?? "[]"));
+
+    return data.success ? data.data : [];
+  } catch {
+    return [];
+  }
+};
+
+const saveReactions = (storage: MockStorage, reactions: StoredReaction[]) =>
+  storage.set(MOCK_STORAGE_KEYS.reviewReactions, JSON.stringify(reactions));
+
+const withReactions = (review: MovieReview, reactions: StoredReaction[], username: string | null): MovieReview => {
+  const matching = reactions.filter(({ reviewId }) => reviewId === review.review_id);
+
+  return {
+    ...review,
+    likes: review.likes + matching.filter(({ reaction }) => reaction === "like").length,
+    dislikes: review.dislikes + matching.filter(({ reaction }) => reaction === "dislike").length,
+    ...(username ? { my_reaction: matching.find((item) => item.username === username)?.reaction ?? null } : {}),
+  };
+};
 
 const readRecords = (storage: MockStorage): StoredReview[] => {
   try {
@@ -62,6 +92,7 @@ export const movieReviews: MockHandler = async ({ request, storage, delays }) =>
   const sort = url.searchParams.get("sort") ?? "best";
   const page = Number(url.searchParams.get("page") ?? 1);
   const username = hasMockSession(storage) ? getMockUsername(storage) : null;
+  const reactions = readReactions(storage);
   const mine = username ? readMyReviewRecords(storage).find((item) => item.movieId === movieId)?.review : undefined;
   const authored = readRecords(storage)
     .filter((entry) => entry.movieId === movieId)
@@ -70,6 +101,7 @@ export const movieReviews: MockHandler = async ({ request, storage, delays }) =>
     scenario !== "empty" && storage.get(MOCK_STORAGE_KEYS.movieScenario) !== "empty" && movieId !== 1000001;
   const reviews = [...(showFixtures ? REVIEW_FIXTURES : []), ...authored]
     .filter((review) => review.review_id !== mine?.review_id)
+    .map((review) => withReactions(review, reactions, username))
     .sort((a, b) => {
       const newest = b.created_at.localeCompare(a.created_at) || b.review_id - a.review_id;
 
@@ -82,7 +114,7 @@ export const movieReviews: MockHandler = async ({ request, storage, delays }) =>
   return mockResponse(200, {
     reviews: reviews.slice((page - 1) * 10, page * 10),
     has_more: page * 10 < reviews.length,
-    ...(mine && page === 1 ? { own_review: mine } : {}),
+    ...(mine && page === 1 ? { own_review: withReactions(mine, reactions, username) } : {}),
   });
 };
 
@@ -99,12 +131,14 @@ export const myReviews: MockHandler = async ({ request, storage, delays }) => {
   const sort = url.searchParams.get("sort") ?? "newest";
   const query = (url.searchParams.get("q") ?? "").trim().toLocaleLowerCase("ru");
   const demo = storage.get(MOCK_STORAGE_KEYS.listScenario) === "demo";
+  const reactions = readReactions(storage);
   const items: MyReviewItem[] = [];
 
   for (const { movieId, review } of readMyReviewRecords(storage)) {
     const movie = toListMovie(movieId, demo);
 
-    if (movie?.title.toLocaleLowerCase("ru").includes(query)) items.push({ movie, review });
+    if (movie?.title.toLocaleLowerCase("ru").includes(query))
+      items.push({ movie, review: withReactions(review, reactions, username) });
   }
 
   items.sort((a, b) => {
@@ -187,6 +221,10 @@ export const writeReview: MockHandler = async ({ request, storage, delays }) => 
       storage,
       records.filter((record) => record !== entry),
     );
+    saveReactions(
+      storage,
+      readReactions(storage).filter(({ reviewId }) => reviewId !== id),
+    );
     return mockResponse(204);
   }
 
@@ -196,5 +234,40 @@ export const writeReview: MockHandler = async ({ request, storage, delays }) => 
   entry.review = review;
   saveRecords(storage, records);
 
-  return mockResponse(200, review);
+  return mockResponse(200, withReactions(review, readReactions(storage), username));
+};
+
+export const writeReviewReaction: MockHandler = async ({ request, storage, delays }) => {
+  const username = getMockUsername(storage);
+  const authenticated = hasMockSession(storage);
+  await wait(delays.jsonMs, request.signal);
+
+  if (!authenticated || !hasMockSession(storage) || getMockUsername(storage) !== username) {
+    return mockResponse(401, COMMON_ERRORS.SESSION_REQUIRED);
+  }
+  if (storage.get(MOCK_STORAGE_KEYS.reviewScenario) === "error") return mockResponse(500, COMMON_ERRORS.INTERNAL_ERROR);
+
+  const reviewId = Number(request.path.split("/")[2]);
+  const review =
+    readRecords(storage).find((entry) => entry.review.review_id === reviewId)?.review ??
+    REVIEW_FIXTURES.find((entry) => entry.review_id === reviewId);
+
+  if (!review) return failure(404, "REVIEW_NOT_FOUND", "Отзыв не найден");
+  if (review.username === username) return failure(403, "REVIEW_REACTION_FORBIDDEN", "Нельзя оценить свой отзыв");
+
+  const reactions = readReactions(storage).filter(
+    (entry) => entry.reviewId !== reviewId || entry.username !== username,
+  );
+
+  if (request.method === "PUT") {
+    const fields = zSetReviewReactionBody.safeParse(request.body);
+
+    if (!fields.success) return failure(400, "INVALID_PARAMETER", "Некорректная реакция", "reaction");
+
+    reactions.push({ reviewId, username, reaction: fields.data.reaction });
+  }
+
+  saveReactions(storage, reactions);
+
+  return mockResponse(204);
 };

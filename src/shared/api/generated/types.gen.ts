@@ -519,6 +519,10 @@ export type MovieReview = {
      * Реакций «палец вниз». «+N», «-N» или «0» под отзывом - разница `likes - dislikes` (#17239); число реакций каждого вида - #17029 п. 5.
      */
     dislikes: number;
+    /**
+     * Реакция владельца сессии. Присутствует в массиве reviews списка отзывов о фильме при действующей сессии. Значение null означает, что пользователь не поставил реакцию.
+     */
+    my_reaction?: 'like' | 'dislike' | null;
 };
 
 export type ReviewFields = {
@@ -1653,6 +1657,98 @@ export type UpdateMyReviewResponses = {
 };
 
 export type UpdateMyReviewResponse = UpdateMyReviewResponses[keyof UpdateMyReviewResponses];
+
+export type RemoveReviewReactionData = {
+    body?: never;
+    path: {
+        review_id: number;
+    };
+    query?: never;
+    url: '/reviews/{review_id}/reaction';
+};
+
+export type RemoveReviewReactionErrors = {
+    /**
+     * Нет сессии или сессия истекла (#17094 п. 1.1, 1.3).
+     */
+    401: Error;
+    /**
+     * Нельзя снять реакцию со своего отзыва, код `REVIEW_REACTION_FORBIDDEN`.
+     */
+    403: Error;
+    /**
+     * Отзыв не найден либо идентификатор некорректен, код `REVIEW_NOT_FOUND`.
+     */
+    404: Error;
+    /**
+     * Превышен лимит 100 запросов в минуту (#17094 п. 3.4), code `RATE_LIMITED`. Отвечает nginx (`limit_req`, wiki `Nginx`): тело и `Retry-After` задаются в его конфиге, `Retry-After` - постоянное число.
+     */
+    429: Error;
+    /**
+     * Непредвиденная ошибка сервера.
+     */
+    500: Error;
+};
+
+export type RemoveReviewReactionError = RemoveReviewReactionErrors[keyof RemoveReviewReactionErrors];
+
+export type RemoveReviewReactionResponses = {
+    /**
+     * У пользователя нет реакции на отзыв.
+     */
+    204: void;
+};
+
+export type RemoveReviewReactionResponse = RemoveReviewReactionResponses[keyof RemoveReviewReactionResponses];
+
+export type SetReviewReactionData = {
+    body: {
+        reaction: 'like' | 'dislike';
+    };
+    path: {
+        review_id: number;
+    };
+    query?: never;
+    url: '/reviews/{review_id}/reaction';
+};
+
+export type SetReviewReactionErrors = {
+    /**
+     * Некорректное тело запроса или значение реакции, код `INVALID_PARAMETER`, поле `reaction`.
+     */
+    400: Error;
+    /**
+     * Нет сессии или сессия истекла (#17094 п. 1.1, 1.3).
+     */
+    401: Error;
+    /**
+     * Нельзя поставить реакцию на свой отзыв, код `REVIEW_REACTION_FORBIDDEN`.
+     */
+    403: Error;
+    /**
+     * Отзыв не найден либо идентификатор некорректен, код `REVIEW_NOT_FOUND`.
+     */
+    404: Error;
+    /**
+     * Превышен лимит 100 запросов в минуту (#17094 п. 3.4), code `RATE_LIMITED`. Отвечает nginx (`limit_req`, wiki `Nginx`): тело и `Retry-After` задаются в его конфиге, `Retry-After` - постоянное число.
+     */
+    429: Error;
+    /**
+     * Непредвиденная ошибка сервера.
+     */
+    500: Error;
+};
+
+export type SetReviewReactionError = SetReviewReactionErrors[keyof SetReviewReactionErrors];
+
+export type SetReviewReactionResponses = {
+    /**
+     * Реакция установлена.
+     */
+    204: void;
+};
+
+export type SetReviewReactionResponse = SetReviewReactionResponses[keyof SetReviewReactionResponses];
 
 export type ListMyReviewsData = {
     body?: never;

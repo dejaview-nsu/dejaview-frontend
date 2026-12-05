@@ -66,10 +66,13 @@ export {
   createMovieReview,
   updateMovieReview,
   deleteMovieReview,
+  setReviewReaction,
+  deleteReviewReaction,
   getMyReviews,
   zMovieReview,
   zMovieReviewsPage,
   type ReviewPayload,
+  type ReviewReaction,
 } from "./reviews";
 export { zMovieCard, zUserMovieState, type MovieCard, type UserMovieState } from "./movie-schemas";
 export { API_BASE_URL } from "./config";

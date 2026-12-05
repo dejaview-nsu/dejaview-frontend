@@ -9,6 +9,7 @@ import { cn } from "@/shared/lib";
 import { Button } from "@/shared/ui";
 
 import { reactionScore, reviewDate } from "../lib/format";
+import { $$reviewReactions } from "../model/page";
 
 const VERDICTS = {
   positive: { text: "Положительно", className: "bg-success-bg text-success-text" },
@@ -25,11 +26,16 @@ export const ReviewCard = ({
   isOwn?: boolean;
   children?: ReactNode;
 }) => {
-  const { status, loginPressed } = useUnit({
+  const { status, pending, errors, react } = useUnit({
     status: $$session.outputs.$status,
-    loginPressed: $$session.inputs.loginPressed,
+    pending: $$reviewReactions.outputs.$pending,
+    errors: $$reviewReactions.outputs.$errors,
+    react: $$reviewReactions.inputs.reactionPressed,
   });
   const verdict = VERDICTS[review.verdict];
+  const reactionPending = pending[review.review_id] ?? false;
+  const reactionError = errors[review.review_id];
+  const errorId = `review-reaction-error-${review.review_id}`;
 
   return (
     <article className="flex min-w-0 flex-col gap-1 border border-border-strong bg-card p-5 shadow-hard md:p-7">
@@ -62,30 +68,51 @@ export const ReviewCard = ({
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-divider pt-3">
         {children && <div className="flex flex-wrap items-center gap-4">{children}</div>}
-        <div className="ml-auto flex items-center gap-5">
+        <div className="ml-auto flex items-center gap-5" aria-busy={reactionPending}>
           <Button
             variant="brand-control"
-            className="min-h-11 gap-1.5 px-1 hover:text-link"
-            isDisabled={isOwn || status !== "guest"}
-            onPress={() => loginPressed()}
+            className={cn("min-h-11 gap-1.5 px-1 hover:text-link", review.my_reaction === "like" && "text-link")}
+            isDisabled={isOwn || status === "unknown" || reactionPending}
+            onPress={() => react({ reviewId: review.review_id, reaction: "like" })}
+            aria-pressed={review.my_reaction === "like"}
+            aria-describedby={reactionError ? errorId : undefined}
             aria-label={`Полезный отзыв, положительных реакций: ${review.likes}`}
           >
-            <ThumbsUp size={18} strokeWidth={1.5} aria-hidden="true" /> {review.likes}
+            <ThumbsUp
+              size={18}
+              strokeWidth={1.5}
+              fill={review.my_reaction === "like" ? "currentColor" : "none"}
+              aria-hidden="true"
+            />{" "}
+            {review.likes}
           </Button>
           <span className="font-label font-semibold" aria-label={`Сумма реакций: ${reactionScore(review)}`}>
             {reactionScore(review)}
           </span>
           <Button
             variant="brand-control"
-            className="min-h-11 gap-1.5 px-1 hover:text-link"
-            isDisabled={isOwn || status !== "guest"}
-            onPress={() => loginPressed()}
+            className={cn("min-h-11 gap-1.5 px-1 hover:text-link", review.my_reaction === "dislike" && "text-link")}
+            isDisabled={isOwn || status === "unknown" || reactionPending}
+            onPress={() => react({ reviewId: review.review_id, reaction: "dislike" })}
+            aria-pressed={review.my_reaction === "dislike"}
+            aria-describedby={reactionError ? errorId : undefined}
             aria-label={`Неполезный отзыв, отрицательных реакций: ${review.dislikes}`}
           >
-            <ThumbsDown size={18} strokeWidth={1.5} aria-hidden="true" /> {review.dislikes}
+            <ThumbsDown
+              size={18}
+              strokeWidth={1.5}
+              fill={review.my_reaction === "dislike" ? "currentColor" : "none"}
+              aria-hidden="true"
+            />{" "}
+            {review.dislikes}
           </Button>
         </div>
       </div>
+      {reactionError && (
+        <p id={errorId} role="alert" className="mt-2 text-sm text-error-text">
+          {reactionError}
+        </p>
+      )}
     </article>
   );
 };
