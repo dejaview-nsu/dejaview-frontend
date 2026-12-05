@@ -47,6 +47,8 @@ VITE_API_PROXY_TARGET=http://localhost:8080
 
 После изменения переменных перезапустите `pnpm start:dev`. Файл `.env.development.local` читается только при разработке: в сборку и в git он не попадает.
 
+Если сервер требует CAPTCHA, форма входа загружает виджет Yandex SmartCaptcha. Для своего домена задайте публичный ключ клиента в `VITE_SMARTCAPTCHA_SITE_KEY` перед сборкой. В GitHub Actions используется одноимённая переменная репозитория (Actions variables), при сборке Docker вручную передайте `--build-arg VITE_SMARTCAPTCHA_SITE_KEY=...`. Секретный ключ проверки принадлежит backend.
+
 ### Переменные окружения
 
 Все настройки необязательны. Шаблон со всеми переменными — `.env.example`, его можно скопировать в `.env.development.local` (`Copy-Item .env.example .env.development.local` в PowerShell, `cp .env.example .env.development.local` в bash).
@@ -57,6 +59,7 @@ VITE_API_PROXY_TARGET=http://localhost:8080
 | `VITE_PORT`                 | порт dev-сервера                                               | `5173`                              | `3000`                               |
 | `VITE_API_URL`              | демо-запрос из каркаса, к API DejaView не относится            | —                                   | `https://api.example.com`            |
 | `VITE_API_BASE_URL`         | адрес API вместе с `/api/v1`, подставляется при сборке         | `/api/v1`                           | `https://dejaview.example.ru/api/v1` |
+| `VITE_SMARTCAPTCHA_SITE_KEY` | публичный ключ Yandex SmartCaptcha для домена формы входа | — | из настроек капчи |
 | `VITE_API_MOCKS`            | `true` — ответы из заглушек, только для разработки             | `false`                             | `true`                               |
 | `VITE_MOCK_SEARCH_SCENARIO` | сценарий ответа поиска при включённых моках                    | `found`                             | `empty`                              |
 | `VITE_API_PROXY_TARGET`     | куда dev-сервер пересылает `/api/v1`                           | не задана, proxy выключен           | `http://localhost:8080`              |

@@ -10,6 +10,7 @@ RUN corepack enable && pnpm install --frozen-lockfile
 COPY . .
 
 ARG VITE_API_BASE_URL=/api/v1
+ARG VITE_SMARTCAPTCHA_SITE_KEY
 RUN pnpm build
 
 FROM docker.io/library/nginx:1.30.6-alpine@sha256:970364228b1e4f932abc22d321932816782cca8a20b85a77552a7cfe9acfb3b5
