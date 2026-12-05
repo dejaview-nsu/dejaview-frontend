@@ -53,17 +53,17 @@ VITE_API_PROXY_TARGET=http://localhost:8080
 
 Все настройки необязательны. Шаблон со всеми переменными — `.env.example`, его можно скопировать в `.env.development.local` (`Copy-Item .env.example .env.development.local` в PowerShell, `cp .env.example .env.development.local` в bash).
 
-| Переменная                  | Где используется                                               | По умолчанию                        | Пример                               |
-| --------------------------- | -------------------------------------------------------------- | ----------------------------------- | ------------------------------------ |
-| `VITE_URL`                  | хост dev-сервера                                               | `localhost`                         | `127.0.0.1`                          |
-| `VITE_PORT`                 | порт dev-сервера                                               | `5173`                              | `3000`                               |
-| `VITE_API_URL`              | демо-запрос из каркаса, к API DejaView не относится            | —                                   | `https://api.example.com`            |
-| `VITE_API_BASE_URL`         | адрес API вместе с `/api/v1`, подставляется при сборке         | `/api/v1`                           | `https://dejaview.example.ru/api/v1` |
-| `VITE_SMARTCAPTCHA_SITE_KEY` | публичный ключ Yandex SmartCaptcha для домена формы входа | — | из настроек капчи |
-| `VITE_API_MOCKS`            | `true` — ответы из заглушек, только для разработки             | `false`                             | `true`                               |
-| `VITE_MOCK_SEARCH_SCENARIO` | сценарий ответа поиска при включённых моках                    | `found`                             | `empty`                              |
-| `VITE_API_PROXY_TARGET`     | куда dev-сервер пересылает `/api/v1`                           | не задана, proxy выключен           | `http://localhost:8080`              |
-| `OPENAPI_SPEC`              | путь к контракту для `pnpm api:generate`, задаётся в терминале | `../dejaview-docs/api/openapi.yaml` | `D:\docs\api\openapi.yaml`           |
+| Переменная                   | Где используется                                               | По умолчанию                        | Пример                               |
+| ---------------------------- | -------------------------------------------------------------- | ----------------------------------- | ------------------------------------ |
+| `VITE_URL`                   | хост dev-сервера                                               | `localhost`                         | `127.0.0.1`                          |
+| `VITE_PORT`                  | порт dev-сервера                                               | `5173`                              | `3000`                               |
+| `VITE_API_URL`               | демо-запрос из каркаса, к API DejaView не относится            | —                                   | `https://api.example.com`            |
+| `VITE_API_BASE_URL`          | адрес API вместе с `/api/v1`, подставляется при сборке         | `/api/v1`                           | `https://dejaview.example.ru/api/v1` |
+| `VITE_SMARTCAPTCHA_SITE_KEY` | публичный ключ Yandex SmartCaptcha для домена формы входа      | —                                   | из настроек капчи                    |
+| `VITE_API_MOCKS`             | `true` — ответы из заглушек, только для разработки             | `false`                             | `true`                               |
+| `VITE_MOCK_SEARCH_SCENARIO`  | сценарий ответа поиска при включённых моках                    | `found`                             | `empty`                              |
+| `VITE_API_PROXY_TARGET`      | куда dev-сервер пересылает `/api/v1`                           | не задана, proxy выключен           | `http://localhost:8080`              |
+| `OPENAPI_SPEC`               | путь к контракту для `pnpm api:generate`, задаётся в терминале | `../dejaview-docs/api/openapi.yaml` | `D:\docs\api\openapi.yaml`           |
 
 ## Запуск в Docker
 

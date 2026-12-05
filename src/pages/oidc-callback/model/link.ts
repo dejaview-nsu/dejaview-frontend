@@ -18,6 +18,7 @@ export const createOidcLinkFactory = createFactory(() => {
   const passwordBlurred = createEvent();
   const submitted = createEvent();
   const reset = createEvent();
+  const resetStarted = createEvent<boolean>();
   const loginFailed = createEvent<ApiError>();
   const expired = createEvent();
 
@@ -25,6 +26,7 @@ export const createOidcLinkFactory = createFactory(() => {
   const $password = createStore("");
   const $passwordChecked = createStore(false);
   const $active = createStore(false);
+  const $ownsSignIn = createStore(false);
   const $serverMessages = createStore<string[]>([]);
   const $emailNotConfirmed = createStore(false);
   const $focusRequest = createStore(0);
@@ -64,9 +66,13 @@ export const createOidcLinkFactory = createFactory(() => {
 
   sample({ clock: $$captcha.outputs.accepted, fn: () => false, target: $emailNotConfirmed });
 
+  sample({ clock: $$captcha.outputs.accepted, fn: () => true, target: $ownsSignIn });
+
   sample({ clock: $$captcha.outputs.accepted, target: $$session.inputs.signedIn });
 
   sample({ clock: $$captcha.outputs.accepted, target: $$resend.inputs.reset });
+
+  sample({ clock: $pending, filter: (pending) => !pending, fn: () => false, target: $ownsSignIn });
 
   sample({
     clock: $$session.outputs.$loginError,
@@ -105,15 +111,27 @@ export const createOidcLinkFactory = createFactory(() => {
 
   sample({ clock: loginFailed, source: $focusRequest, fn: (id) => id + 1, target: $focusRequest });
 
-  sample({ clock: reset, fn: () => "", target: [$email, $password] });
+  // Capture ownership before clearing the form; inactive routes also receive reset.
+  sample({
+    clock: reset,
+    source: { ownsSignIn: $ownsSignIn, pending: $pending },
+    fn: ({ ownsSignIn, pending }) => ownsSignIn && pending,
+    target: resetStarted,
+  });
 
-  sample({ clock: reset, fn: () => false, target: [$active, $passwordChecked, $emailNotConfirmed] });
+  sample({ clock: resetStarted, fn: () => "", target: [$email, $password] });
 
-  sample({ clock: reset, fn: () => [], target: $serverMessages });
+  sample({
+    clock: resetStarted,
+    fn: () => false,
+    target: [$active, $ownsSignIn, $passwordChecked, $emailNotConfirmed],
+  });
 
-  sample({ clock: reset, target: $$resend.inputs.reset });
+  sample({ clock: resetStarted, fn: () => [], target: $serverMessages });
 
-  sample({ clock: reset, target: $$session.inputs.signInCancelled });
+  sample({ clock: resetStarted, target: $$resend.inputs.reset });
+
+  sample({ clock: resetStarted, filter: Boolean, target: $$session.inputs.signInCancelled });
 
   return {
     inputs: { emailReceived, passwordChanged, passwordBlurred, submitted, reset },

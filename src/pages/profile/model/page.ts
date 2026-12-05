@@ -4,6 +4,7 @@ import { createEvent, createStore, sample } from "effector";
 import { createChangePasswordFactory } from "@/features/change-password";
 import { $$listRemoval, type ListRemoval } from "@/features/movie-lists";
 import { $$movieRating } from "@/features/movie-rating";
+import { $$profileAvatar } from "@/features/profile-avatar";
 import { createReviewEditor } from "@/features/review-editor";
 
 import { $$session, createAuthorizedRouteFactory } from "@/entities/session";
@@ -162,6 +163,7 @@ sample({
     $$profileReviewEditor.inputs.deactivated,
     $$changePassword.inputs.reset,
     $$signOutDialog.inputs.closed,
+    $$profileAvatar.inputs.closed,
   ],
 });
 

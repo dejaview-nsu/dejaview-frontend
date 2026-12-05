@@ -39,6 +39,37 @@ const setup = async (ignoreAbort = false) => {
 };
 
 describe("login form model", () => {
+  it.each(["session check", "login", "session after login"] as const)(
+    "closing an unused form does not cancel an unrelated %s",
+    async (stage) => {
+      const { session, scope, transport, activeChanged } = await setup(true);
+
+      if (stage === "session check") {
+        scopeBind(session.inputs.sessionCheckRequested, { scope })();
+      } else {
+        scopeBind(session.inputs.signedIn, { scope })({ login: "another_user", password: "password" });
+      }
+      await transport.waitForCalls(2);
+
+      if (stage === "session after login") {
+        transport.current().resolve(jsonResponse(200, sessionInfo));
+        await transport.waitForCalls(3);
+      }
+      const request = transport.current();
+      scopeBind(activeChanged, { scope })(false);
+
+      expect.soft(request.request.signal?.aborted).toBe(false);
+      request.resolve(jsonResponse(200, sessionInfo));
+      if (stage === "login") {
+        await transport.waitForCalls(3);
+        transport.current().resolve(jsonResponse(200, sessionInfo));
+      }
+      await allSettled(scope);
+
+      expect(scope.getState(session.outputs.$status)).toBe("authenticated");
+    },
+  );
+
   it("validates blur and submission without sending invalid data", async () => {
     const { form, scope, transport } = await setup();
     expect(scope.getState(form.outputs.$errors)).toEqual({ login: null, password: null });
