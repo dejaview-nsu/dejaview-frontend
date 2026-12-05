@@ -70,6 +70,16 @@ describe("avatar validation", () => {
 });
 
 describe("avatar crop", () => {
+  it("starts with the whole square and can shrink and move it within the image", () => {
+    const size = { width: 400, height: 400 };
+    const crop = initialCrop(size);
+    expect(crop).toEqual({ x: 0, y: 0, side: 400 });
+
+    const smaller = resizeCrop(crop, size, "se", -80);
+    expect(smaller).toEqual({ x: 0, y: 0, side: 320 });
+    expect(moveCrop(smaller, size, 45, 80)).toEqual({ x: 45, y: 80, side: 320 });
+  });
+
   it.each([
     { width: 600, height: 300 },
     { width: 300, height: 600 },

@@ -151,7 +151,7 @@ export const ProfileHeader = () => {
       <div className="mx-auto flex w-full max-w-[calc(var(--container-content)+4rem)] flex-col gap-3 px-4 md:gap-12 md:px-8">
         <div className="-mt-[54px] md:-mt-20">
           <ProfileAvatar
-            key={url}
+            key={`${username}:${url}`}
             url={url}
             username={username}
             pending={pending}

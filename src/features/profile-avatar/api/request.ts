@@ -1,12 +1,4 @@
-import {
-  type DeleteUserAvatarData,
-  type PutUserAvatarData,
-  sendApiRequest,
-  zNoContent,
-  zPutUserAvatarResponse,
-} from "@/shared/api";
-
-const avatarPath: PutUserAvatarData["url"] & DeleteUserAvatarData["url"] = "/users/me/avatar";
+import { sendApiRequest, USER_AVATAR_PATH, zNoContent, zPutUserAvatarResponse } from "@/shared/api";
 
 export const uploadAvatar = async (file: File, signal: AbortSignal) => {
   const body = new FormData();
@@ -14,7 +6,7 @@ export const uploadAvatar = async (file: File, signal: AbortSignal) => {
 
   const result = await sendApiRequest({
     method: "PUT",
-    path: avatarPath,
+    path: USER_AVATAR_PATH,
     body,
     signal,
     onUnauthorized: "guest",
@@ -28,7 +20,7 @@ export const uploadAvatar = async (file: File, signal: AbortSignal) => {
 export const deleteAvatar = async (signal: AbortSignal) => {
   await sendApiRequest({
     method: "DELETE",
-    path: avatarPath,
+    path: USER_AVATAR_PATH,
     signal,
     onUnauthorized: "guest",
     schema: zNoContent,

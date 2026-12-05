@@ -45,6 +45,8 @@ export const validateAvatar = async (file: File): Promise<AvatarImage> => {
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, Math.round(value)));
 
 export const initialCrop = ({ width, height }: Size): Crop => {
+  if (width === height) return { x: 0, y: 0, side: width };
+
   const side = Math.max(MIN_SIDE, Math.round(Math.min(width, height) * 0.83));
 
   return { x: Math.round((width - side) / 2), y: Math.round((height - side) / 2), side };

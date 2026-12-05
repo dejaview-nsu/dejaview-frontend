@@ -1,6 +1,6 @@
 import { concurrency, createMutation, onAbort } from "@farfetched/core";
 import { createFactory, invoke } from "@withease/factories";
-import { combine, createEffect, createEvent, createStore, merge, sample } from "effector";
+import { combine, createEffect, createEvent, createStore, merge, sample, scopeBind } from "effector";
 
 import { $$session } from "@/entities/session";
 
@@ -10,7 +10,7 @@ import { deleteAvatar, uploadAvatar } from "../api/request";
 import { AVATAR_ERRORS, type AvatarImage, type Crop, cropAvatar, validateAvatar } from "../lib/image";
 
 type Selection = { file: File };
-type Write = { type: "upload"; image: AvatarImage; crop?: Crop } | { type: "delete" };
+type Write = { type: "upload"; image: AvatarImage; crop: Crop } | { type: "delete" };
 
 export const createAvatarFactory = createFactory(() => {
   const fileSelected = createEvent<File>();
@@ -29,10 +29,14 @@ export const createAvatarFactory = createFactory(() => {
 
       if (write.type === "delete") return deleteAvatar(controller.signal);
 
-      const file = write.crop ? await cropAvatar(write.image, write.crop) : write.image.file;
+      const { image, crop } = write;
+      const upload = scopeBind(uploadAvatar, { safe: true });
+
+      // Reusing the whole square avoids re-encoding a file that already passed validation.
+      const file = crop.side === image.width && crop.side === image.height ? image.file : await cropAvatar(image, crop);
       controller.signal.throwIfAborted();
 
-      return uploadAvatar(file, controller.signal);
+      return upload(file, controller.signal);
     },
   });
 
@@ -77,18 +81,7 @@ export const createAvatarFactory = createFactory(() => {
 
   sample({ clock: [validated, invalid, reset], fn: () => null, target: $selection });
 
-  sample({
-    clock: validated,
-    filter: ({ width, height }) => width !== height,
-    target: $draft,
-  });
-
-  sample({
-    clock: validated,
-    filter: ({ width, height }) => width === height,
-    fn: (image): Write => ({ type: "upload", image }),
-    target: writeRequested,
-  });
+  sample({ clock: validated, target: $draft });
 
   sample({
     clock: cropConfirmed,

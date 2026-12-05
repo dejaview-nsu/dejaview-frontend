@@ -9,6 +9,7 @@ import { $$notifications } from "@/shared/lib/notifications";
 import { loginRedirectRequested, router, routes } from "@/shared/routes";
 
 import { createSessionApi, type SessionCredentials, type SessionInfo, type SessionUser } from "../api";
+import { getAvatarUrl } from "../lib/avatar-url";
 import { toLocationPath } from "./location";
 
 export type SessionStatus = "unknown" | "guest" | "authenticated";
@@ -68,14 +69,9 @@ export const createSessionFactory = createFactory(() => {
   ]);
   const $avatarRevision = createStore(0);
 
-  const $avatarUrl = combine($user, $avatarRevision, (user, revision) => {
-    if (!user?.avatar_url || revision === 0 || !/^https?:/.test(user.avatar_url)) return user?.avatar_url ?? null;
-
-    const url = new URL(user.avatar_url);
-    url.searchParams.set("v", `${url.searchParams.get("v") ?? ""}.${revision}`);
-
-    return url.href;
-  });
+  const $avatarUrl = combine($user, $avatarRevision, (user, revision) =>
+    getAvatarUrl(user?.avatar_url ?? null, revision),
+  );
 
   concurrency(sessionQuery, { strategy: "TAKE_LATEST", abortAll: authCancelled });
 

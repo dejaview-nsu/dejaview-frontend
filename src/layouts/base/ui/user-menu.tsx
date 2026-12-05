@@ -42,7 +42,7 @@ export const UserMenu = ({ className }: { className?: string }) => {
           {initials}
           {avatar && (
             <img
-              key={avatar}
+              key={`${username}:${avatar}`}
               src={avatar}
               alt=""
               className="absolute inset-0 size-full object-cover"

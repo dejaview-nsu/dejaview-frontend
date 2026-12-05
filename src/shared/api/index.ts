@@ -103,3 +103,4 @@ export {
 export { isAbortError } from "./transport/errors";
 export type { HttpMethod, Transport, TransportRequest, TransportResponse } from "./transport/types";
 export { buildUrl } from "./url";
+export { USER_AVATAR_PATH } from "./user-avatar";
