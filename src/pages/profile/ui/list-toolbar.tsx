@@ -16,6 +16,7 @@ const sorts = [
 export const ListToolbar = ({
   model,
   sort,
+  hasAppliedSearch,
 }: {
   model: {
     outputs: Pick<ReturnType<typeof createProfileListFactory>["outputs"], "$draft">;
@@ -25,6 +26,7 @@ export const ListToolbar = ({
     >;
   };
   sort: ListSort;
+  hasAppliedSearch: boolean;
 }) => {
   const { draft, changeDraft, submit, clear, selectSort } = useUnit({
     draft: model.outputs.$draft,
@@ -44,7 +46,12 @@ export const ListToolbar = ({
           submit();
         }}
       >
-        <div className="flex h-12 w-full items-center gap-1.5 border border-disabled-text bg-white pl-4 text-muted focus-within:outline-2 focus-within:outline-link md:w-90">
+        <div
+          className={cn(
+            "flex h-12 w-full items-center gap-1.5 border border-disabled-text bg-white pl-4 text-muted focus-within:outline-2 focus-within:outline-link",
+            hasAppliedSearch ? "md:w-90 md:pr-4" : "md:w-[32.5rem] md:max-w-[calc(100%_-_8rem)]",
+          )}
+        >
           <Search size={18} aria-hidden="true" />
           <input
             className="h-full min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-muted"
@@ -56,7 +63,10 @@ export const ListToolbar = ({
           <button
             type="button"
             aria-label="Очистить"
-            className="grid size-11 place-items-center focus-visible:outline-2 focus-visible:outline-link md:hidden"
+            className={cn(
+              "grid size-11 shrink-0 place-items-center focus-visible:outline-2 focus-visible:outline-link",
+              hasAppliedSearch && "md:hidden",
+            )}
             onClick={() => clear()}
           >
             <X size={20} aria-hidden="true" />
@@ -66,7 +76,7 @@ export const ListToolbar = ({
         <Button type="submit" variant="brand" className="w-60 max-w-full md:w-auto">
           Найти
         </Button>
-        <div className="hidden md:block">
+        <div className={cn("hidden", hasAppliedSearch && "md:block")} inert={!hasAppliedSearch}>
           <Button variant="brand-secondary" onPress={() => clear()}>
             Очистить
           </Button>

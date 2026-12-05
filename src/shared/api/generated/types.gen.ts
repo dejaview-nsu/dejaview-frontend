@@ -312,8 +312,8 @@ export type UserSummary = {
     username: string;
     /**
      * Фото профиля для аватара в шапке (#17149 п. 2.6). `null` - фото нет, клиент
-     * показывает иконку «Пользователь» (#17030 п. 2.1.1.1). До работ по профилю (#17030)
-     * всегда `null`.
+     * показывает иконку «Пользователь» (#17030 п. 2.1.1.1). Для загрузки по ссылке
+     * клиент передаёт cookie владельца на origin API.
      *
      */
     avatar_url: string | null;
@@ -327,6 +327,10 @@ export type UserSummary = {
 
 export type UserProfile = {
     username: string;
+    /**
+     * Абсолютная ссылка на API для владельца сессии. Поле отсутствует без фото.
+     */
+    avatar_url?: string;
     /**
      * Год рождения, указанный при регистрации.
      */
@@ -488,7 +492,7 @@ export type MovieReviewsPage = {
 export type MovieReview = {
     review_id: number;
     /**
-     * Никнейм автора. null - профиль удален, frontend пишет «Удаленный пользователь» (#17030 п. 3).
+     * Никнейм автора. null - профиль удален, frontend пишет «Удалённый пользователь» (#17030 п. 3).
      */
     username: string | null;
     /**
@@ -1268,6 +1272,39 @@ export type CompletePasswordResetResponses = {
 
 export type CompletePasswordResetResponse = CompletePasswordResetResponses[keyof CompletePasswordResetResponses];
 
+export type DeleteUserProfileData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/users/me';
+};
+
+export type DeleteUserProfileErrors = {
+    /**
+     * Нет сессии или сессия истекла (#17094 п. 1.1, 1.3).
+     */
+    401: Error;
+    /**
+     * Превышен лимит 100 запросов в минуту (#17094 п. 3.4), code `RATE_LIMITED`. Отвечает nginx (`limit_req`, wiki `Nginx`): тело и `Retry-After` задаются в его конфиге, `Retry-After` - постоянное число.
+     */
+    429: Error;
+    /**
+     * Непредвиденная ошибка сервера.
+     */
+    500: Error;
+};
+
+export type DeleteUserProfileError = DeleteUserProfileErrors[keyof DeleteUserProfileErrors];
+
+export type DeleteUserProfileResponses = {
+    /**
+     * Профиль удалён, все его сессии завершены.
+     */
+    204: void;
+};
+
+export type DeleteUserProfileResponse = DeleteUserProfileResponses[keyof DeleteUserProfileResponses];
+
 export type GetUserProfileData = {
     body?: never;
     path?: never;
@@ -1300,6 +1337,141 @@ export type GetUserProfileResponses = {
 };
 
 export type GetUserProfileResponse = GetUserProfileResponses[keyof GetUserProfileResponses];
+
+export type DeleteUserAvatarData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/users/me/avatar';
+};
+
+export type DeleteUserAvatarErrors = {
+    /**
+     * Нет сессии или сессия истекла (#17094 п. 1.1, 1.3).
+     */
+    401: Error;
+    /**
+     * Превышен лимит 100 запросов в минуту (#17094 п. 3.4), code `RATE_LIMITED`. Отвечает nginx (`limit_req`, wiki `Nginx`): тело и `Retry-After` задаются в его конфиге, `Retry-After` - постоянное число.
+     */
+    429: Error;
+    /**
+     * Непредвиденная ошибка сервера.
+     */
+    500: Error;
+};
+
+export type DeleteUserAvatarError = DeleteUserAvatarErrors[keyof DeleteUserAvatarErrors];
+
+export type DeleteUserAvatarResponses = {
+    /**
+     * Ссылка удалена из профиля или уже отсутствовала. Фото сразу недоступно через API.
+     * При временном сбое хранилища сервер повторяет физическое удаление в фоне.
+     *
+     */
+    204: void;
+};
+
+export type DeleteUserAvatarResponse = DeleteUserAvatarResponses[keyof DeleteUserAvatarResponses];
+
+export type GetUserAvatarData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Непрозрачная версия ссылки для обновления изображения на клиенте. Запрос возвращает текущее фото.
+         */
+        v?: string;
+    };
+    url: '/users/me/avatar';
+};
+
+export type GetUserAvatarErrors = {
+    /**
+     * Нет сессии или сессия истекла (#17094 п. 1.1, 1.3).
+     */
+    401: Error;
+    /**
+     * У владельца сессии нет фото профиля.
+     */
+    404: Error;
+    /**
+     * Превышен лимит 100 запросов в минуту (#17094 п. 3.4), code `RATE_LIMITED`. Отвечает nginx (`limit_req`, wiki `Nginx`): тело и `Retry-After` задаются в его конфиге, `Retry-After` - постоянное число.
+     */
+    429: Error;
+    /**
+     * Непредвиденная ошибка сервера.
+     */
+    500: Error;
+};
+
+export type GetUserAvatarError = GetUserAvatarErrors[keyof GetUserAvatarErrors];
+
+export type GetUserAvatarResponses = {
+    /**
+     * Текущее фото.
+     */
+    200: Blob | File;
+};
+
+export type GetUserAvatarResponse = GetUserAvatarResponses[keyof GetUserAvatarResponses];
+
+export type PutUserAvatarData = {
+    body: {
+        /**
+         * Один файл JPEG или PNG размером не более 5 242 880 байт.
+         */
+        file: Blob | File;
+    };
+    path?: never;
+    query?: never;
+    url: '/users/me/avatar';
+};
+
+export type PutUserAvatarErrors = {
+    /**
+     * Multipart-тело отсутствует или некорректно, файл в поле `file` отсутствует,
+     * файл пуст либо передано больше одного файла.
+     *
+     */
+    400: Error;
+    /**
+     * Нет сессии или сессия истекла (#17094 п. 1.1, 1.3).
+     */
+    401: Error;
+    /**
+     * Файл превышает лимит размера.
+     */
+    413: Error;
+    /**
+     * Формат файла отличается от JPEG или PNG.
+     */
+    415: Error;
+    /**
+     * Файл повреждён либо не является квадратом требуемых размеров.
+     */
+    422: Error;
+    /**
+     * Превышен лимит 100 запросов в минуту (#17094 п. 3.4), code `RATE_LIMITED`. Отвечает nginx (`limit_req`, wiki `Nginx`): тело и `Retry-After` задаются в его конфиге, `Retry-After` - постоянное число.
+     */
+    429: Error;
+    /**
+     * Непредвиденная ошибка сервера.
+     */
+    500: Error;
+};
+
+export type PutUserAvatarError = PutUserAvatarErrors[keyof PutUserAvatarErrors];
+
+export type PutUserAvatarResponses = {
+    /**
+     * Фото сохранено. Версия в ссылке меняется при каждой замене.
+     */
+    200: {
+        avatar_url: string;
+    };
+};
+
+export type PutUserAvatarResponse = PutUserAvatarResponses[keyof PutUserAvatarResponses];
 
 export type ChangePasswordData = {
     body: UserPasswordChangeRequest;
@@ -1337,6 +1509,49 @@ export type ChangePasswordResponses = {
 };
 
 export type ChangePasswordResponse = ChangePasswordResponses[keyof ChangePasswordResponses];
+
+export type ChangeUsernameData = {
+    body: {
+        username: AuthUsername;
+    };
+    path?: never;
+    query?: never;
+    url: '/users/me/username';
+};
+
+export type ChangeUsernameErrors = {
+    /**
+     * Тело запроса не является JSON-объектом или нарушены правила имени пользователя.
+     */
+    400: Error;
+    /**
+     * Нет сессии или сессия истекла (#17094 п. 1.1, 1.3).
+     */
+    401: Error;
+    /**
+     * Имя уже занято другим пользователем.
+     */
+    409: Error;
+    /**
+     * Превышен лимит 100 запросов в минуту (#17094 п. 3.4), code `RATE_LIMITED`. Отвечает nginx (`limit_req`, wiki `Nginx`): тело и `Retry-After` задаются в его конфиге, `Retry-After` - постоянное число.
+     */
+    429: Error;
+    /**
+     * Непредвиденная ошибка сервера.
+     */
+    500: Error;
+};
+
+export type ChangeUsernameError = ChangeUsernameErrors[keyof ChangeUsernameErrors];
+
+export type ChangeUsernameResponses = {
+    /**
+     * Имя сохранено.
+     */
+    204: void;
+};
+
+export type ChangeUsernameResponse = ChangeUsernameResponses[keyof ChangeUsernameResponses];
 
 export type GetMovieData = {
     body?: never;

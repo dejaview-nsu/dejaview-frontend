@@ -17,7 +17,7 @@ import { setupApiScope } from "../../session-scope";
 const movieId = "157336";
 const listPath = `/users/me/lists/watched/${movieId}`;
 const statePath = `/users/me/movies/${movieId}`;
-const empty = { want_to_watch: false, watched: false };
+const empty = { want_to_watch: false, watched: false, user_rating: null };
 const expired = () => jsonResponse(401, { code: "SESSION_EXPIRED", message: "Войдите снова", field: null });
 
 const setup = async ({

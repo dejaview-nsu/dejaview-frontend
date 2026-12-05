@@ -8,14 +8,11 @@
 
 Поле `MovieReview.my_reaction` принимает `"like"`, `"dislike"` или `null`. Оно присутствует в публичном списке отзывов при действующей сессии и может отсутствовать в гостевом ответе, собственном отзыве и ответе публикации. Zod сохраняет это поле при разборе ответа. PUT и DELETE не возвращают обновлённую карточку. После подтверждения модель применяет изменение к текущим счётчикам и `my_reaction`; при следующей загрузке списка они заново читаются с сервера.
 
-Сгенерированные файлы используют контракт публикации отзывов из `dejaview-docs` на коммите `392bae4df7b87f79a990736ed34fa694f3bab8e6` с добавлениями [контракта реакций](https://github.com/dejaview-nsu/dejaview-docs/pull/21). Для воспроизведения этой версии без остальных изменений API:
+Сгенерированные файлы используют полный контракт `dejaview-docs` на коммите `d163003fd83dad0437914370caf12b59257ba050`: оценки фильмов, отзывы и реакции. Для воспроизведения этой версии:
 
 ```sh
-gh api 'repos/dejaview-nsu/dejaview-docs/contents/api/openapi.yaml?ref=392bae4df7b87f79a990736ed34fa694f3bab8e6' \
+gh api 'repos/dejaview-nsu/dejaview-docs/contents/api/openapi.yaml?ref=d163003fd83dad0437914370caf12b59257ba050' \
   -H 'Accept:application/vnd.github.raw+json' > /tmp/dejaview-reviews-openapi.yaml
-gh api repos/dejaview-nsu/dejaview-docs/pulls/21 \
-  -H 'Accept:application/vnd.github.diff' > /tmp/dejaview-review-reactions.patch
-patch /tmp/dejaview-reviews-openapi.yaml /tmp/dejaview-review-reactions.patch
 python3 - <<'PY'
 from pathlib import Path
 spec = Path('/tmp/dejaview-reviews-openapi.yaml')
@@ -381,7 +378,7 @@ localStorage.removeItem("dejaview:mocks:auth"); // вернуть поведен
 
 `createMovieReview`, `updateMovieReview`, `deleteMovieReview` и `getMyReviews` принимают `AbortSignal`. Модели владельцев отменяют запросы при закрытии экрана. Отменённый запрос с запоздалым ответом 401 также игнорируется общей обработкой истёкшей сессии.
 
-Версии контракта и команда генерации указаны в разделе «Контракт отзывов». Адаптеры в `reviews.ts` проверяют длину текста в кодовых точках Unicode. Схемы чтения карточки фильма и состояния списков принимают ответы серверов до добавления полей оценок.
+Версии контракта и команда генерации указаны в разделе «Контракт отзывов». Адаптеры в `reviews.ts` проверяют длину текста в кодовых точках Unicode. Схемы чтения карточки фильма и состояния списков принимают ответы серверов до добавления полей оценок: отсутствующие `average_rating` и `user_rating` становятся `null`, а `ratings_count` — `0`. Переданные некорректные значения остаются ошибкой контракта.
 
 При включённых заглушках публикация, изменение и удаление сохраняются в `dejaview:mocks:authored-reviews`. Собственные отзывы и счётчик профиля относятся к текущему mock-логину. Другие пользователи видят эти отзывы на странице фильма. Повторный отзыв на тот же фильм даёт 409, изменение чужого даёт 403. После удаления можно создать новый отзыв. Сценарий `dejaview:mocks:reviews=empty` скрывает начальные примеры, а `error` возвращает ошибку чтения списка и изменения реакции.
 

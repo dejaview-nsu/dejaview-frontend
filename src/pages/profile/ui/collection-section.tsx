@@ -24,7 +24,9 @@ export const CollectionSection = ({
 
   return (
     <div ref={start} className="scroll-mt-4" aria-busy={status === "loading"}>
-      {query && !isEmpty && <ListToolbar model={model} sort={query.sort} />}
+      {query && !isEmpty && (
+        <ListToolbar model={model} sort={query.sort} hasAppliedSearch={query.list === "ratings" || Boolean(query.q)} />
+      )}
       {children}
 
       {query && pages > 0 && (

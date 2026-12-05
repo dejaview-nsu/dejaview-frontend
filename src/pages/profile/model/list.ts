@@ -17,7 +17,7 @@ type Request<List extends string> = {
   fullTotal: number | null;
   resetTotal?: boolean;
 };
-type Removal<List extends string> = { list: List; movieId: number };
+type Removal<List extends string> = { list: List; movieId: number; reconcile?: boolean };
 
 const isSameQuery = (left: CollectionQuery<string> | null, right: CollectionQuery<string>) =>
   left !== null &&
@@ -29,9 +29,11 @@ const isSameQuery = (left: CollectionQuery<string> | null, right: CollectionQuer
 const createCollectionModel = <List extends string, Item>({
   loadPage,
   movieIdOf,
+  updateRating,
 }: {
   loadPage: (query: CollectionQuery<List>, signal: AbortSignal) => Promise<{ items: Item[]; total: number }>;
   movieIdOf: (item: Item) => number;
+  updateRating?: (item: Item, score: number | null) => Item;
 }) => {
   const opened = createEvent<CollectionQuery<List>>();
   const closed = createEvent();
@@ -43,6 +45,7 @@ const createCollectionModel = <List extends string, Item>({
   const searchSubmitted = createEvent();
   const searchCleared = createEvent();
   const movieRemoved = createEvent<Removal<List>>();
+  const ratingChanged = createEvent<{ movieId: string; score: number | null }>();
   const loadStarted = createEvent<Request<List>>();
 
   const listMutation = createMutation({
@@ -232,12 +235,12 @@ const createCollectionModel = <List extends string, Item>({
       fullTotal: $fullTotal,
     },
     filter: ({ query }, { list }) => query?.list === list,
-    fn: ({ query, items, total, status, pending, refreshFailed, revision, fullTotal }, { movieId }) => {
+    fn: ({ query, items, total, status, pending, refreshFailed, revision, fullTotal }, { movieId, reconcile }) => {
       const current = query!;
       const remaining = items.filter((item) => movieIdOf(item) !== movieId);
       const visible = remaining.length !== items.length;
       const nextTotal = visible ? total - 1 : total;
-      const knownTotal = fullTotal === null ? null : Math.max(0, fullTotal - 1);
+      const knownTotal = reconcile || fullTotal === null ? null : Math.max(0, fullTotal - 1);
       return {
         query: current,
         revision: revision + 1,
@@ -246,6 +249,7 @@ const createCollectionModel = <List extends string, Item>({
         total: nextTotal,
         fullTotal: knownTotal,
         complete:
+          !reconcile &&
           status === "ready" &&
           !pending &&
           !refreshFailed &&
@@ -270,6 +274,43 @@ const createCollectionModel = <List extends string, Item>({
     target: loadStarted,
   });
 
+  const ratingRemoved = sample({
+    clock: ratingChanged,
+    source: $query,
+    filter: (query, { score }) => query?.list === "ratings" && score === null,
+    fn: (query, { movieId }) => ({ list: query!.list, movieId: Number(movieId), reconcile: true }),
+  });
+
+  sample({ clock: ratingRemoved, target: movieRemoved });
+
+  const ratingRefreshed = sample({
+    clock: ratingChanged,
+    source: $query,
+    filter: (query, { score }) => query !== null && (query.list !== "ratings" || score !== null),
+    fn: (_, change) => change,
+  });
+
+  sample({
+    clock: ratingRefreshed,
+    source: $items,
+    fn: (items, { movieId, score }) =>
+      items.map((item) => (String(movieIdOf(item)) === movieId && updateRating ? updateRating(item, score) : item)),
+    target: $items,
+  });
+
+  sample({
+    clock: ratingRefreshed,
+    source: { query: $query, revision: $revision, fullTotal: $fullTotal, status: $status },
+    filter: ({ query }) => query !== null,
+    fn: ({ query, revision, fullTotal, status }) => ({
+      query: query!,
+      revision: revision + 1,
+      fullTotal: query!.list === "ratings" ? null : fullTotal,
+      silent: status === "ready",
+    }),
+    target: loadStarted,
+  });
+
   sample({ clock: closed, source: $revision, fn: (revision) => revision + 1, target: $revision });
 
   sample({ clock: closed, fn: () => null, target: [$query, $fullTotal] });
@@ -287,6 +328,7 @@ const createCollectionModel = <List extends string, Item>({
       retryPressed,
       refreshed,
       movieRemoved,
+      ratingChanged,
       pageSelected,
       sortSelected,
       draftChanged,
@@ -314,6 +356,7 @@ export const createProfileListFactory = createFactory(() => {
       return { items: movies, total };
     },
     movieIdOf: (movie) => movie.movie_id,
+    updateRating: (movie, score) => ({ ...movie, user_rating: score }),
   });
 
   return { ...$$collection, outputs: { ...$$collection.outputs, $movies: $$collection.outputs.$items } };

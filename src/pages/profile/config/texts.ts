@@ -1,7 +1,6 @@
-import { type ListTypePath } from "@/shared/api";
 import { INTERNAL_ERROR_MESSAGE } from "@/shared/config/auth-messages";
 
-import { type ProfileTab } from "../lib/tab";
+import { type ProfileList, type ProfileTab } from "../lib/tab";
 
 export const PROFILE_TEXTS = {
   loadingProfile: "Загружаем профиль",
@@ -35,13 +34,12 @@ export const PROFILE_TEXTS = {
   emptyHint: {
     want_to_watch: "Добавляй фильмы кнопкой «Хочу посмотреть» на странице фильма",
     watched: "Добавляй фильмы кнопкой «Просмотрено» на странице фильма",
-  } satisfies Record<ListTypePath, string>,
+    ratings: "Оцени фильм на его странице, чтобы он появился в этом списке",
+  } satisfies Record<ProfileList, string>,
   findMovie: "Найти фильм",
   remove: "Удалить",
   removeLabel: (title: string) => `Удалить «${title}» из списка`,
   removeFailed: INTERNAL_ERROR_MESSAGE,
-  comingSoonTitle: "Скоро будет готово",
-  ratingsHint: "Оценки появятся в следующем обновлении",
   comingSoon: "Скоро будет готово",
   securityTitle: "Безопасность",
   editName: "Изменить имя",

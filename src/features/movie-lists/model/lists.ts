@@ -3,9 +3,11 @@ import { createFactory } from "@withease/factories";
 import { combine, createEvent, createStore, sample } from "effector";
 import { readonly } from "patronum";
 
+import { getUserMovieState } from "@/entities/movie";
+
 import { isSessionError, type ListTypePath, toApiError, type UserMovieState } from "@/shared/api";
 
-import { changeMovieList, getMovieLists } from "../api/request";
+import { changeMovieList } from "../api/request";
 
 type Viewer = { status: "unknown" | "guest" | "authenticated"; userKey: string | null };
 type Context = Viewer & { movieId: string | null };
@@ -14,7 +16,7 @@ type Intent = { movieId: string; list: ListTypePath; selected: boolean };
 type Change = Intent & { revision: number };
 type Status = "idle" | "loading" | "ready" | "failed";
 
-const emptyMembership: UserMovieState = { want_to_watch: false, watched: false };
+const emptyMembership: UserMovieState = { want_to_watch: false, watched: false, user_rating: null };
 
 export const createMovieListsFactory = createFactory(() => {
   const opened = createEvent<string>();
@@ -22,6 +24,8 @@ export const createMovieListsFactory = createFactory(() => {
   const sessionChanged = createEvent<Viewer>();
   const togglePressed = createEvent<ListTypePath>();
   const retryPressed = createEvent();
+  const membershipInvalidated = createEvent<string>();
+  const personalRatingUpdated = createEvent<{ movieId: string; score: number | null }>();
   const resumeRequested = createEvent<Intent>();
   const contextChanged = createEvent<Context>();
   const loadRequested = createEvent<Request>();
@@ -33,7 +37,7 @@ export const createMovieListsFactory = createFactory(() => {
 
   const stateMutation = createMutation({
     name: "movieLists.state",
-    handler: ({ movieId }: Request) => getMovieLists(movieId),
+    handler: ({ movieId }: Request) => getUserMovieState(movieId),
   });
   const changeMutation = createMutation({
     name: "movieLists.change",
@@ -43,6 +47,7 @@ export const createMovieListsFactory = createFactory(() => {
   const $context = createStore<Context>({ movieId: null, status: "unknown", userKey: null });
   const $revision = createStore(0);
   const $membership = createStore<UserMovieState | null>(null);
+  const $ratingOverride = createStore<{ score: number | null } | null>(null);
   const $status = createStore<Status>("idle");
   const $change = createStore<Change | null>(null);
   const $pending = createStore(false);
@@ -135,6 +140,14 @@ export const createMovieListsFactory = createFactory(() => {
 
   sample({ clock: loadRequested, target: stateMutation.start });
 
+  sample({
+    clock: membershipInvalidated,
+    source: { context: $context, revision: $revision },
+    filter: ({ context }, movieId) => context.status === "authenticated" && context.movieId === movieId,
+    fn: ({ revision }, movieId) => ({ movieId, revision }),
+    target: loadRequested,
+  });
+
   const stateLoaded = sample({
     clock: stateMutation.finished.success,
     source: $revision,
@@ -142,7 +155,30 @@ export const createMovieListsFactory = createFactory(() => {
     fn: (_, { result }) => result,
   });
 
-  sample({ clock: stateLoaded, target: $membership });
+  sample({
+    clock: personalRatingUpdated,
+    source: $context,
+    filter: (context, { movieId }) => context.status === "authenticated" && context.movieId === movieId,
+    fn: (_, { score }) => ({ score }),
+    target: $ratingOverride,
+  });
+
+  sample({ clock: [contextChanged, loadRequested], fn: () => null, target: $ratingOverride });
+
+  sample({
+    clock: stateLoaded,
+    source: $ratingOverride,
+    fn: (override, state) => (override ? { ...state, user_rating: override.score } : state),
+    target: $membership,
+  });
+
+  sample({
+    clock: $ratingOverride.updates,
+    source: $membership,
+    filter: (membership, override) => membership !== null && override !== null,
+    fn: (membership, override) => ({ ...membership!, user_rating: override!.score }),
+    target: $membership,
+  });
 
   sample({ clock: stateLoaded, fn: () => "ready" as const, target: $status });
 
@@ -266,7 +302,16 @@ export const createMovieListsFactory = createFactory(() => {
   });
 
   return {
-    inputs: { opened, closed, sessionChanged, togglePressed, retryPressed, resumeRequested },
+    inputs: {
+      opened,
+      closed,
+      sessionChanged,
+      togglePressed,
+      retryPressed,
+      resumeRequested,
+      membershipInvalidated,
+      personalRatingUpdated,
+    },
     outputs: {
       $state,
       intentRequested: readonly(intentRequested),

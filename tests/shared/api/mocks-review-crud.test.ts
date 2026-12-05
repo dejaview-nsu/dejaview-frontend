@@ -21,6 +21,31 @@ describe("review API integration", () => {
   const path = "/movies/157336/reviews";
   const payload = { verdict: "neutral", title: "🎞".repeat(150), body: "🎬".repeat(10_000) };
 
+  it("keeps movie ratings and review statistics independent in profile responses", async () => {
+    const { request, login } = setup();
+    await login("review_and_rating_author");
+    const created = await request("POST", path, payload);
+
+    expect((await request("PUT", "/movies/157336/rating", { score: 9 })).status).toBe(204);
+    expect((await request("GET", "/users/me")).data.stats).toMatchObject({
+      reviews_count: 1,
+      ratings_count: 1,
+      average_rating: 9,
+    });
+    expect((await request("GET", "/users/me/reviews")).data.items[0].movie).toMatchObject({
+      user_rating: 9,
+      average_rating: 9,
+    });
+    expect((await request("GET", "/users/me/ratings")).data.movies[0].user_rating).toBe(9);
+
+    expect((await request("DELETE", "/reviews/" + created.data.review_id)).status).toBe(204);
+    expect((await request("GET", "/users/me")).data.stats).toMatchObject({
+      reviews_count: 0,
+      ratings_count: 1,
+      average_rating: 9,
+    });
+  });
+
   it("uses code point lengths for published reviews, list responses and profile statistics", async () => {
     const { request, login } = setup();
     expect((await request("POST", path, payload)).status).toBe(401);

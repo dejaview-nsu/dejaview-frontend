@@ -1,5 +1,5 @@
 import { RouterProvider } from "@effector/router-react";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import { allSettled, type Scope } from "effector";
 import { Provider } from "effector-react";
 import { describe, expect, it } from "vitest";
@@ -51,6 +51,30 @@ const expectReaction = (
 };
 
 describe("movie review reactions UI", () => {
+  it("keeps loaded reviews, reactions and the draft while saving a film rating", async () => {
+    const storage = createTestMockStorage();
+    storage.set(MOCK_STORAGE_KEYS.session, "authenticated");
+    const { scope } = await setupMockApiScope({ initialEntry: "/movies/157336", storage });
+    renderPage(scope);
+    const user = userEventSetup();
+    const reviews = within(screen.getByRole("region", { name: "Отзывы" }));
+
+    await user.click(screen.getByRole("button", { name: "Ещё отзывы" }));
+    expect(reviews.getAllByRole("article")).toHaveLength(20);
+    await user.click(card("kinoman_1").getByRole("button", { name: /^Полезный отзыв/ }));
+    await user.click(screen.getByRole("button", { name: "Написать отзыв" }));
+    await user.type(screen.getByRole("textbox", { name: "Заголовок" }), "Несохранённый отзыв");
+
+    await user.click(screen.getByRole("button", { name: "Оценка 8 из 10" }));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Оценка 8 из 10" })).toHaveAttribute("aria-pressed", "true"),
+    );
+
+    expect(reviews.getAllByRole("article")).toHaveLength(20);
+    expect(screen.getByRole("textbox", { name: "Заголовок" })).toHaveValue("Несохранённый отзыв");
+    expectReaction(card("kinoman_1"), { likes: 19, dislikes: 18, selected: "like" });
+  });
+
   it("sets, switches and removes a reaction, preserves the card order and restores selection after reload", async () => {
     const storage = createTestMockStorage();
     storage.set(MOCK_STORAGE_KEYS.session, "authenticated");

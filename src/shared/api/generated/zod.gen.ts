@@ -252,6 +252,7 @@ export const zSessionInfo = z.object({
 
 export const zUserProfile = z.object({
     username: z.string(),
+    avatar_url: z.url().optional(),
     birth_year: z.int().gte(1900),
     registered_at: z.iso.datetime(),
     stats: z.object({
@@ -512,9 +513,41 @@ export const zCompletePasswordResetBody = zAuthPasswordResetCompleteRequest;
 export const zCompletePasswordResetResponse = zSessionInfo;
 
 /**
+ * Профиль удалён, все его сессии завершены.
+ */
+export const zDeleteUserProfileResponse = z.void();
+
+/**
  * Профиль владельца сессии.
  */
 export const zGetUserProfileResponse = zUserProfile;
+
+/**
+ * Ссылка удалена из профиля или уже отсутствовала. Фото сразу недоступно через API.
+ * При временном сбое хранилища сервер повторяет физическое удаление в фоне.
+ *
+ */
+export const zDeleteUserAvatarResponse = z.void();
+
+export const zGetUserAvatarQuery = z.object({
+    v: z.string().optional()
+});
+
+/**
+ * Текущее фото.
+ */
+export const zGetUserAvatarResponse = z.string();
+
+export const zPutUserAvatarBody = z.object({
+    file: z.string()
+});
+
+/**
+ * Фото сохранено. Версия в ссылке меняется при каждой замене.
+ */
+export const zPutUserAvatarResponse = z.object({
+    avatar_url: z.url()
+});
 
 export const zChangePasswordBody = zUserPasswordChangeRequest;
 
@@ -522,6 +555,15 @@ export const zChangePasswordBody = zUserPasswordChangeRequest;
  * Пароль изменен.
  */
 export const zChangePasswordResponse = z.void();
+
+export const zChangeUsernameBody = z.object({
+    username: zAuthUsername
+});
+
+/**
+ * Имя сохранено.
+ */
+export const zChangeUsernameResponse = z.void();
 
 export const zGetMoviePath = z.object({
     movie_id: z.int().gte(1)

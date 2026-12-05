@@ -6,6 +6,7 @@ import { zMovieReview } from "../reviews";
 import { COMMON_ERRORS } from "./fixtures";
 import { toListMovie } from "./lists";
 import { findMockMovie, REVIEW_FIXTURES } from "./movies";
+import { readUserRatings } from "./ratings";
 import { getMockUsername, hasMockSession } from "./session";
 import { MOCK_STORAGE_KEYS, type MockStorage } from "./storage";
 import { type MockHandler, mockResponse, wait } from "./utils";
@@ -130,12 +131,12 @@ export const myReviews: MockHandler = async ({ request, storage, delays }) => {
   const page = Number(url.searchParams.get("page") ?? 1);
   const sort = url.searchParams.get("sort") ?? "newest";
   const query = (url.searchParams.get("q") ?? "").trim().toLocaleLowerCase("ru");
-  const demo = storage.get(MOCK_STORAGE_KEYS.listScenario) === "demo";
+  const ratings = readUserRatings(storage);
   const reactions = readReactions(storage);
   const items: MyReviewItem[] = [];
 
   for (const { movieId, review } of readMyReviewRecords(storage)) {
-    const movie = toListMovie(movieId, demo);
+    const movie = toListMovie(movieId, storage, ratings[movieId] ?? null);
 
     if (movie?.title.toLocaleLowerCase("ru").includes(query))
       items.push({ movie, review: withReactions(review, reactions, username) });

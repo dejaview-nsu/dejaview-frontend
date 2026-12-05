@@ -1,11 +1,12 @@
 import { useUnit } from "effector-react";
 import { Trash2 } from "lucide-react";
 
+import { $$listRemoval } from "@/features/movie-lists";
+
 import { type ListTypePath, type UserListMovie } from "@/shared/api";
 import { Button } from "@/shared/ui";
 
 import { PROFILE_TEXTS } from "../config";
-import { $$listRemoval } from "../model";
 
 export const RemoveButton = ({ list, movie }: { list: ListTypePath; movie: UserListMovie }) => {
   const { pending, removePressed } = useUnit({
@@ -17,8 +18,8 @@ export const RemoveButton = ({ list, movie }: { list: ListTypePath; movie: UserL
 
   return (
     <Button
-      variant="brand-secondary-small"
-      className="w-full px-2"
+      variant="brand-control"
+      className="min-h-11 w-full px-2 text-error-text hover:bg-hover"
       aria-label={PROFILE_TEXTS.removeLabel(movie.title)}
       isDisabled={isPending}
       onPress={() => removePressed({ list, movieId: movie.movie_id })}
