@@ -21,6 +21,44 @@ describe("review API integration", () => {
   const path = "/movies/157336/reviews";
   const payload = { verdict: "neutral", title: "🎞".repeat(150), body: "🎬".repeat(10_000) };
 
+  it("preserves lists, ratings, review ownership and reactions when the username changes", async () => {
+    const { request, login } = setup();
+    await login("review_author");
+    const created = await request("POST", path, payload);
+    const reviewId = created.data.review_id;
+    const list = "/users/me/lists/want_to_watch";
+
+    expect((await request("PUT", list + "/157336")).status).toBe(204);
+    expect((await request("PUT", "/movies/157336/rating", { score: 9 })).status).toBe(204);
+    expect((await request("PUT", "/reviews/1/reaction", { reaction: "like" })).status).toBe(204);
+    expect((await request("PUT", "/users/me/username", { username: "renamed_author" })).status).toBe(204);
+
+    expect((await request("GET", list)).data.movies[0]).toMatchObject({ movie_id: 157336, user_rating: 9 });
+    expect((await request("GET", "/users/me")).data).toMatchObject({
+      username: "renamed_author",
+      stats: { ratings_count: 1, reviews_count: 1 },
+    });
+    expect((await request("GET", "/users/me/reviews")).data.items[0].review).toMatchObject({
+      username: "renamed_author",
+      review_id: reviewId,
+    });
+    const publicPage = zMovieReviewsPage.parse((await request("GET", path)).data);
+    expect(publicPage.own_review?.username).toBe("renamed_author");
+    expect(publicPage.reviews.find((review) => review.review_id === 1)?.my_reaction).toBe("like");
+
+    await login("other_author");
+    expect((await request("GET", path + "?sort=newest")).data.reviews[0]).toMatchObject({
+      review_id: reviewId,
+      username: "renamed_author",
+    });
+    expect((await request("PATCH", "/reviews/" + reviewId, { title: "Other" })).status).toBe(403);
+
+    await login("renamed_author");
+    const edited = await request("PATCH", "/reviews/" + reviewId, { title: "Edited" });
+    expect(edited.data).toMatchObject({ username: "renamed_author", title: "Edited" });
+    expect((await request("DELETE", "/reviews/1/reaction")).status).toBe(204);
+  });
+
   it("keeps movie ratings and review statistics independent in profile responses", async () => {
     const { request, login } = setup();
     await login("review_and_rating_author");

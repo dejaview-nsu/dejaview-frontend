@@ -19,6 +19,7 @@ export const FormField = ({
   muted = false,
   inputRef,
   className,
+  errorClassName,
   type,
   ...inputProps
 }: {
@@ -31,6 +32,7 @@ export const FormField = ({
   appearance?: "default" | "login";
   muted?: boolean;
   inputRef: Ref<HTMLInputElement>;
+  errorClassName?: string;
 } & InputHTMLAttributes<HTMLInputElement>) => {
   const [revealed, setRevealed] = useState(false);
   const selection = useRef<{ input: HTMLInputElement; start: number | null; end: number | null } | null>(null);
@@ -110,6 +112,7 @@ export const FormField = ({
           className={cn(
             "flex items-start text-sm leading-normal text-error-text",
             appearance === "login" ? "gap-1 md:gap-2" : "gap-1.5",
+            errorClassName,
           )}
         >
           <CircleAlert

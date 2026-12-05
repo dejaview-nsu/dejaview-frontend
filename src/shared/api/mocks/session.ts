@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 import {
   COMMON_ERRORS,
   createSessionInfo,
@@ -40,11 +42,27 @@ const resolveLoginScenario = (storage: MockStorage): LoginScenario | null => {
 
 export const hasMockSession = (storage: MockStorage) => storage.get(MOCK_STORAGE_KEYS.session) === AUTHENTICATED;
 
-export const getMockUsername = (storage: MockStorage) =>
+export const getMockAccountId = (storage: MockStorage) =>
   storage.get(MOCK_STORAGE_KEYS.sessionUser) ?? SESSION_USER.username;
 
+const usernamesSchema = z.array(z.tuple([z.string(), z.string()]));
+
+export const readMockUsernames = (storage: MockStorage): Map<string, string> => {
+  try {
+    return new Map(usernamesSchema.parse(JSON.parse(storage.get(MOCK_STORAGE_KEYS.usernames) ?? "[]")));
+  } catch {
+    return new Map();
+  }
+};
+
+export const getMockAccountUsername = (storage: MockStorage, accountId: string) =>
+  readMockUsernames(storage).get(accountId) ?? accountId;
+
+export const getMockUsername = (storage: MockStorage) => getMockAccountUsername(storage, getMockAccountId(storage));
+
 export const startMockSession = (storage: MockStorage, username: string = SESSION_USER.username) => {
-  storage.set(MOCK_STORAGE_KEYS.sessionUser, username);
+  const account = [...readMockUsernames(storage)].find(([, name]) => name.toLowerCase() === username.toLowerCase());
+  storage.set(MOCK_STORAGE_KEYS.sessionUser, account?.[0] ?? username);
   storage.set(MOCK_STORAGE_KEYS.session, AUTHENTICATED);
 };
 
