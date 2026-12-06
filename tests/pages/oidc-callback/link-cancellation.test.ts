@@ -61,6 +61,48 @@ afterEach(() => {
 });
 
 describe("OIDC link cancellation", () => {
+  it.each(["inactive", "visible"])(
+    "does not cancel an unrelated login when the %s link form is reset",
+    async (state) => {
+      const { scope, transport, leave } = await setup();
+      if (state === "inactive") await leave();
+
+      scopeBind($$session.inputs.signedIn, { scope })({ login: "another@example.test", password: "password" });
+      await transport.waitForCalls(1);
+      const login = transport.current();
+
+      scopeBind(router.navigate, { scope })({ path: "/about", query: {} });
+      await vi.waitFor(() => expect(scope.getState(router.$path)).toBe("/about"));
+
+      expect.soft(login.request.signal?.aborted).toBe(false);
+      expect.soft(scope.getState($$session.outputs.$isSigningIn)).toBe(true);
+      login.resolve(invalidCredentials());
+      await allSettled(scope);
+
+      expect(scope.getState($$session.outputs.$loginError)?.code).toBe("AUTH_INVALID_CREDENTIALS");
+      expect(scope.getState($$session.outputs.$isSigningIn)).toBe(false);
+    },
+  );
+
+  it("does not cancel an unrelated login after its own attempt has failed", async () => {
+    const { scope, transport, signIn, leave } = await setup();
+    signIn();
+    await transport.waitForCalls(1);
+    transport.current().resolve(invalidCredentials());
+    await allSettled(scope);
+
+    scopeBind($$session.inputs.signedIn, { scope })({ login: "another@example.test", password: "password" });
+    await transport.waitForCalls(2);
+    const login = transport.current();
+
+    await leave();
+    expect.soft(login.request.signal?.aborted).toBe(false);
+    login.resolve(invalidCredentials());
+    await allSettled(scope);
+
+    expect(scope.getState($$session.outputs.$loginError)?.code).toBe("AUTH_INVALID_CREDENTIALS");
+  });
+
   it("aborts a login on leave and ignores its late CAPTCHA error after reopening for another email", async () => {
     const { scope, transport, signIn, leave, reopen } = await setup();
     signIn();
