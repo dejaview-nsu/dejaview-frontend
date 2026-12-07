@@ -78,6 +78,8 @@ export {
 export { zMovieCard, zUserMovieState, type MovieCard, type UserMovieState } from "./movie-schemas";
 export type { DeleteUserAvatarData, PutUserAvatarData } from "./generated";
 export { zPutUserAvatarResponse } from "./generated/zod.gen";
+export type { ChangeUsernameData } from "./generated";
+export { zChangeUsernameBody, zChangeUsernameResponse } from "./generated/zod.gen";
 export { API_BASE_URL } from "./config";
 export type { ApiResponse, ErrorMessages } from "./parse-response";
 export {

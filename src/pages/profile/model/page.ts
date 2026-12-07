@@ -1,7 +1,9 @@
 import { invoke } from "@withease/factories";
-import { createEvent, createStore, sample } from "effector";
+import { createEvent, createStore, merge, sample } from "effector";
 
 import { createChangePasswordFactory } from "@/features/change-password";
+import { $$changeUsername } from "@/features/change-username";
+import { createDeleteProfileFactory } from "@/features/delete-profile";
 import { $$listRemoval, type ListRemoval } from "@/features/movie-lists";
 import { $$movieRating } from "@/features/movie-rating";
 import { $$profileAvatar } from "@/features/profile-avatar";
@@ -9,7 +11,7 @@ import { createReviewEditor } from "@/features/review-editor";
 
 import { $$session, createAuthorizedRouteFactory } from "@/entities/session";
 
-import { isSessionError } from "@/shared/api";
+import { isSessionError, sessionRequired } from "@/shared/api";
 import { $$notifications } from "@/shared/lib/notifications";
 import { router, routes } from "@/shared/routes";
 
@@ -36,13 +38,16 @@ export const $$signOutDialog = invoke(createSignOutDialogFactory, {
   signOutFailed: $$session.outputs.signOutFailed,
   $pending: $$session.outputs.$isSigningOut,
 });
+export const $$deleteProfile = invoke(createDeleteProfileFactory, {
+  $authenticated: $$session.outputs.$isAuthenticated,
+  sessionChanged: merge([$$session.outputs.sessionChanged, $$session.outputs.sessionReplaced]).map(() => undefined),
+});
 
 const { readyRoute } = $$profile.outputs;
 
 const $pendingOnEntry = createStore<ListRemoval[]>([]);
 
 export const tabSelected = createEvent<ProfileTab>();
-export const comingSoonPressed = createEvent();
 
 const $rawTab = router.$query.map((query) => query.tab ?? null);
 
@@ -134,6 +139,8 @@ sample({ clock: $tab, filter: (tab) => tab !== "security", target: $$changePassw
 
 sample({ clock: [$tab.updates, readyRoute.closed], target: $$movieRating.inputs.closed });
 
+sample({ clock: $tab.updates, target: $$deleteProfile.inputs.closed });
+
 sample({ clock: $$movieRating.outputs.saved, target: $$userProfile.inputs.refreshed });
 
 sample({
@@ -162,8 +169,10 @@ sample({
     $$profileReviews.inputs.closed,
     $$profileReviewEditor.inputs.deactivated,
     $$changePassword.inputs.reset,
+    $$changeUsername.inputs.closed,
     $$signOutDialog.inputs.closed,
     $$profileAvatar.inputs.closed,
+    $$deleteProfile.inputs.closed,
   ],
 });
 
@@ -182,8 +191,11 @@ sample({
 
 sample({ clock: $$changePassword.outputs.succeeded, target: $$session.inputs.passwordSet });
 
+sample({ clock: $$deleteProfile.outputs.deleted, target: $$session.inputs.profileDeleted });
+
+sample({ clock: $$deleteProfile.outputs.unauthorized, target: sessionRequired });
+
 sample({
-  clock: comingSoonPressed,
-  fn: () => ({ text: PROFILE_TEXTS.comingSoon, tone: "info" as const }),
-  target: $$notifications.inputs.shown,
+  clock: $$session.outputs.usernameUpdated,
+  target: [$$userProfile.inputs.refreshed, $$profileReviews.inputs.refreshed],
 });

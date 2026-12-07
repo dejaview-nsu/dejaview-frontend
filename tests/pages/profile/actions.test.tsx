@@ -208,15 +208,15 @@ describe("profile collections and remaining actions", () => {
     expect(paths.filter((path) => path.startsWith("/users/me/lists"))).toHaveLength(1);
   });
 
-  it.each([["Изменить имя"], ["Удалить профиль"]])("shows «Скоро будет готово» for «%s»", async (name) => {
-    const { user } = await openProfile(signedInStorage());
+  it("opens the name editor while an existing profile photo is displayed", async () => {
+    const storage = signedInStorage();
+    storage.set(MOCK_STORAGE_KEYS.sessionAvatar, "https://example.com/avatar.png");
+    const { user } = await openProfile(storage);
 
-    await screen.findByRole("heading", { level: 1, name: "movie_fan_42" });
-    await user.click(screen.getByRole("button", { name }));
+    await screen.findByRole("img", { name: "Фото профиля movie_fan_42" });
+    await user.click(screen.getByRole("button", { name: "Изменить имя" }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent("Скоро будет готово");
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: "Изменить имя" })).toBeVisible();
   });
 
   it("shows the delete photo button only when the account has a photo", async () => {

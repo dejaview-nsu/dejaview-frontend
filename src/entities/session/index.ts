@@ -15,4 +15,5 @@ export {
 } from "./api";
 export { getLoginErrorMessages, type LoginFieldError, normalizeLogin, validateLogin } from "./lib";
 export { createMovieIntentStorage } from "./lib/movie-intent-storage";
+export { USERNAME_TAKEN_MESSAGE, validateUsername } from "./lib/username";
 export { createMovieAuthIntent } from "./model/movie-intent";

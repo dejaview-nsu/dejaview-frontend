@@ -1,6 +1,7 @@
 import type { Transport } from "../transport/types";
 import { AUTH_ROUTES } from "./auth";
 import { userAvatar } from "./avatar";
+import { deleteProfile } from "./delete-profile";
 import { userMovieLists } from "./lists";
 import { movieCard, movieRating } from "./movies";
 import { userProfile } from "./profile";
@@ -8,6 +9,7 @@ import { movieReviews, myReviews, writeReview, writeReviewReaction } from "./rev
 import { createSearchHandler } from "./search";
 import type { MockStorage } from "./storage";
 import { textSearch } from "./text-search";
+import { updateMockUsername } from "./username";
 import { type MockDelays, type MockHandler, mockNotFound } from "./utils";
 
 const ROUTES: Record<string, MockHandler> = {
@@ -19,6 +21,8 @@ const ROUTES: Record<string, MockHandler> = {
   "GET /users/me": userProfile,
   "PUT /users/me/avatar": userAvatar,
   "DELETE /users/me/avatar": userAvatar,
+  "DELETE /users/me": deleteProfile,
+  "PUT /users/me/username": updateMockUsername,
 };
 
 export const createMockTransport =

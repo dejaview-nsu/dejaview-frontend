@@ -76,6 +76,48 @@ afterEach(() => {
 });
 
 describe("profile avatar", () => {
+  it("keeps the photo across a username change and clears it when the renamed profile is deleted", async () => {
+    decodeAs(300, 300);
+    const { scope, select, storage, user, writes } = await setup();
+    const upload = async (file: File) => {
+      select(file);
+      await user.click((await findCrop()).getByRole("button", { name: "Сохранить" }));
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: "Обрезка фото" })).not.toBeInTheDocument());
+    };
+
+    await upload(png);
+    const original = profileImg().getAttribute("src");
+
+    await user.click(screen.getByRole("button", { name: "Изменить имя" }));
+    const editor = within(await screen.findByRole("dialog", { name: "Изменить имя" }));
+    fireEvent.change(editor.getByRole("textbox", { name: "Новое имя пользователя" }), {
+      target: { value: "renamed_viewer" },
+    });
+    await user.click(editor.getByRole("button", { name: "Сохранить" }));
+    await screen.findByRole("heading", { name: "renamed_viewer", level: 1 });
+
+    const renamedAvatar = () => screen.getByRole("img", { name: "Фото профиля renamed_viewer" });
+    const renamedMenu = () => screen.getByRole("button", { name: "Меню пользователя renamed_viewer" });
+    await act(() => allSettled($$session.inputs.sessionCheckRequested, { scope }));
+    expect(renamedAvatar()).toHaveAttribute("src", original);
+    expect(renamedMenu().querySelector("img")).toHaveAttribute("src", original);
+
+    const replacement = new File([png, new Uint8Array([2])], "replacement.png", { type: "image/png" });
+    await upload(replacement);
+    expect((writes.at(-1)?.body as FormData).get("file")).toBe(replacement);
+    expect(renamedAvatar()).not.toHaveAttribute("src", original);
+    expect(renamedMenu().querySelector("img")).toHaveAttribute("src", renamedAvatar().getAttribute("src"));
+
+    await user.click(screen.getByRole("button", { name: "Удалить профиль" }));
+    const confirmation = within(await screen.findByRole("alertdialog", { name: "Удаление профиля" }));
+    await user.click(confirmation.getByRole("button", { name: "Да, удалить" }));
+
+    await waitFor(() => expect(scope.getState($$session.outputs.$user)).toBeNull());
+    expect(scope.getState($$session.outputs.$avatarUrl)).toBeNull();
+    expect(storage.get(`${MOCK_STORAGE_KEYS.sessionAvatar}:movie_fan_42`)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Меню пользователя renamed_viewer" })).not.toBeInTheDocument();
+  });
+
   it("uses the picker without a photo and uploads the same square file again after a failure", async () => {
     decodeAs(300, 300);
     const { user, storage, select, writes } = await setup();

@@ -1,5 +1,6 @@
 export {
   $$changePassword,
+  $$deleteProfile,
   $$profile,
   $$profileLists,
   $$profileReviews,
@@ -7,6 +8,5 @@ export {
   $$signOutDialog,
   $$userProfile,
   $tab,
-  comingSoonPressed,
   tabSelected,
 } from "./page";

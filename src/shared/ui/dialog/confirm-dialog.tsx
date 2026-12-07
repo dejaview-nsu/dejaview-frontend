@@ -8,6 +8,7 @@ import { Button } from "../button";
 export const ConfirmDialog = ({
   isOpen,
   title,
+  titleClassName,
   children,
   cancelLabel,
   confirmLabel,
@@ -20,6 +21,7 @@ export const ConfirmDialog = ({
 }: {
   isOpen: boolean;
   title: string;
+  titleClassName?: string;
   children: ReactNode;
   cancelLabel: string;
   confirmLabel: string;
@@ -49,7 +51,10 @@ export const ConfirmDialog = ({
       <Modal className="w-full max-w-110 border-2 border-border-strong bg-card text-ink shadow-hard-xl outline-none">
         <Dialog ref={dialogRef} role="alertdialog" className="flex flex-col gap-6 p-6 outline-none md:p-8">
           <div className="flex items-center justify-between gap-4">
-            <Heading slot="title" className="font-heading text-mobile-heading-2 font-extrabold md:text-[28px]/[1.1]">
+            <Heading
+              slot="title"
+              className={`font-heading ${titleClassName ?? "text-mobile-heading-2 font-extrabold md:text-[28px]/[1.1]"}`}
+            >
               {title}
             </Heading>
             <AriaButton
@@ -74,7 +79,7 @@ export const ConfirmDialog = ({
               variant={pending ? "brand-loading" : "brand"}
               className={
                 destructive
-                  ? "bg-error-text text-white shadow-none hover:bg-error-text/90 active:bg-error-text active:shadow-none"
+                  ? "bg-error-text text-white whitespace-nowrap shadow-none hover:bg-error-text/90 active:bg-error-text active:shadow-none max-md:gap-1 max-md:px-1"
                   : undefined
               }
               isDisabled={pending}
