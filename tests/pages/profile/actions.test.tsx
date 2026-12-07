@@ -208,7 +208,7 @@ describe("profile collections and remaining actions", () => {
     expect(paths.filter((path) => path.startsWith("/users/me/lists"))).toHaveLength(1);
   });
 
-  it.each([["Изменить фото"], ["Удалить профиль"]])("shows «Скоро будет готово» for «%s»", async (name) => {
+  it.each([["Изменить фото"]])("shows «Скоро будет готово» for «%s»", async (name) => {
     const { user } = await openProfile(signedInStorage());
 
     await screen.findByRole("heading", { level: 1, name: "movie_fan_42" });

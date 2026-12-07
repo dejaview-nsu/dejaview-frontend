@@ -23,6 +23,8 @@ export const MOCK_STORAGE_KEYS = {
   lists: "dejaview:mocks:lists",
   listScenario: "dejaview:mocks:list-scenario",
   profileScenario: "dejaview:mocks:profile",
+  deleteProfileScenario: "dejaview:mocks:delete-profile",
+  deletedProfiles: "dejaview:mocks:deleted-profiles",
 } as const;
 
 export const withScenarioEnv = (

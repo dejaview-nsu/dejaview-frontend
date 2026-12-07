@@ -97,7 +97,7 @@ export const createMovieAuthIntent = <Intent extends { movieId: string }>(
     target: cancelled,
   });
 
-  sample({ clock: $$session.inputs.signOutRequested, target: cancelled });
+  sample({ clock: [$$session.inputs.signOutRequested, $$session.inputs.profileDeleted], target: cancelled });
 
   return {
     inputs: { requested, consumed, cancelled },

@@ -1,15 +1,16 @@
 import { invoke } from "@withease/factories";
-import { createEvent, createStore, sample } from "effector";
+import { createEvent, createStore, merge, sample } from "effector";
 
 import { createChangePasswordFactory } from "@/features/change-password";
 import { $$changeUsername } from "@/features/change-username";
+import { createDeleteProfileFactory } from "@/features/delete-profile";
 import { $$listRemoval, type ListRemoval } from "@/features/movie-lists";
 import { $$movieRating } from "@/features/movie-rating";
 import { createReviewEditor } from "@/features/review-editor";
 
 import { $$session, createAuthorizedRouteFactory } from "@/entities/session";
 
-import { isSessionError } from "@/shared/api";
+import { isSessionError, sessionRequired } from "@/shared/api";
 import { $$notifications } from "@/shared/lib/notifications";
 import { router, routes } from "@/shared/routes";
 
@@ -35,6 +36,10 @@ export const $$signOutDialog = invoke(createSignOutDialogFactory, {
   signOut: $$session.inputs.signOutRequested,
   signOutFailed: $$session.outputs.signOutFailed,
   $pending: $$session.outputs.$isSigningOut,
+});
+export const $$deleteProfile = invoke(createDeleteProfileFactory, {
+  $authenticated: $$session.outputs.$isAuthenticated,
+  sessionChanged: merge([$$session.outputs.sessionChanged, $$session.outputs.sessionReplaced]).map(() => undefined),
 });
 
 const { readyRoute } = $$profile.outputs;
@@ -134,6 +139,8 @@ sample({ clock: $tab, filter: (tab) => tab !== "security", target: $$changePassw
 
 sample({ clock: [$tab.updates, readyRoute.closed], target: $$movieRating.inputs.closed });
 
+sample({ clock: $tab.updates, target: $$deleteProfile.inputs.closed });
+
 sample({ clock: $$movieRating.outputs.saved, target: $$userProfile.inputs.refreshed });
 
 sample({
@@ -164,6 +171,7 @@ sample({
     $$changePassword.inputs.reset,
     $$changeUsername.inputs.closed,
     $$signOutDialog.inputs.closed,
+    $$deleteProfile.inputs.closed,
   ],
 });
 
@@ -181,6 +189,10 @@ sample({
 });
 
 sample({ clock: $$changePassword.outputs.succeeded, target: $$session.inputs.passwordSet });
+
+sample({ clock: $$deleteProfile.outputs.deleted, target: $$session.inputs.profileDeleted });
+
+sample({ clock: $$deleteProfile.outputs.unauthorized, target: sessionRequired });
 
 sample({
   clock: $$session.outputs.usernameUpdated,

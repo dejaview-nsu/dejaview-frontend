@@ -36,6 +36,21 @@ export const saveMockRating = (storage: MockStorage, movieId: number, score: num
   storage.set(MOCK_STORAGE_KEYS.ratings, JSON.stringify({ ...all, [account]: scores }));
 };
 
+export const anonymizeMockRatings = (storage: MockStorage, accountId: string) => {
+  const all = readRatings(storage);
+  const ratings = all[accountId];
+
+  if (!ratings) return;
+
+  let index = 1;
+
+  while (Object.hasOwn(all, `:deleted:${index}`)) index++;
+
+  all[`:deleted:${index}`] = ratings;
+  delete all[accountId];
+  storage.set(MOCK_STORAGE_KEYS.ratings, JSON.stringify(all));
+};
+
 export const movieRatingSummary = (storage: MockStorage, movieId: number) => {
   const scores = Object.values(readRatings(storage)).flatMap((ratings) => {
     const score = ratings[movieId]?.score;
