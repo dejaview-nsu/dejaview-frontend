@@ -313,6 +313,13 @@ describe("profile page", () => {
     fireEvent.change(search, { target: { value: "мАтР" } });
     expect(clearInput()).toBeVisible();
     expect(requests()).toHaveLength(beforeTyping);
+
+    await user.click(clearInput());
+    expect(search).toHaveValue("");
+    expect(screen.queryByRole("button", { name: "Очистить поле поиска" })).not.toBeInTheDocument();
+    expect(requests()).toHaveLength(beforeTyping);
+
+    fireEvent.change(search, { target: { value: "мАтР" } });
     await user.click(screen.getByRole("button", { name: "Найти" }));
     await waitFor(() => expect(movieTitles()).toEqual(["Матрица"]));
     expect(requests().at(-1)).toContain("sort=title_asc&page=1&q=");
