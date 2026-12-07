@@ -62,8 +62,9 @@ describe("profile deletion", () => {
     async (cancel) => {
       const { scope, user, transport } = await setup();
 
-      expect(dialog().getByText("Это действие необратимо. Восстановить профиль не получится.")).toBeVisible();
-      expect(dialog().getByText(/отзывы и оценки останутся/)).toBeVisible();
+      expect(
+        dialog().getByText("Вы уверены, что хотите удалить профиль? Профиль нельзя будет восстановить"),
+      ).toBeVisible();
 
       if (cancel === "Escape") await user.keyboard("{Escape}");
       else await user.click(dialog().getByRole("button", { name: cancel }));
@@ -78,7 +79,7 @@ describe("profile deletion", () => {
   it("deletes only after confirmation, clears profile and opens home as a guest", async () => {
     const { scope, user, transport } = await setup({ initialEntry: "/profile?tab=reviews" });
 
-    await user.click(dialog().getByRole("button", { name: "Да" }));
+    await user.click(dialog().getByRole("button", { name: "Да, удалить" }));
 
     await waitFor(() => expect(scope.getState(router.$path)).toBe("/"));
     expect(scope.getState(router.$query)).toEqual({});
@@ -97,9 +98,9 @@ describe("profile deletion", () => {
   it("locks confirmation, cancel and Escape while pending, then permits retry after an error", async () => {
     const { scope, user, deletion } = await setup({ controlled: true });
 
-    await user.click(dialog().getByRole("button", { name: "Да" }));
+    await user.click(dialog().getByRole("button", { name: "Да, удалить" }));
     await deletion.waitForCalls(1);
-    expect(dialog().getByRole("button", { name: "Да" })).toBeDisabled();
+    expect(dialog().getByRole("button", { name: "Да, удалить" })).toBeDisabled();
     expect(dialog().getByRole("button", { name: "Нет" })).toBeDisabled();
     expect(dialog().getByRole("button", { name: "Закрыть окно удаления профиля" })).toBeDisabled();
     await user.keyboard("{Escape}");
@@ -112,7 +113,7 @@ describe("profile deletion", () => {
     expect(dialog().getByRole("alert")).toHaveTextContent("Произошла ошибка. Попробуйте позже");
     expect(scope.getState($$session.outputs.$status)).toBe("authenticated");
 
-    await user.click(dialog().getByRole("button", { name: "Да" }));
+    await user.click(dialog().getByRole("button", { name: "Да, удалить" }));
     await deletion.waitForCalls(2);
     await act(async () => {
       deletion.current().resolve(jsonResponse(204, ""));
@@ -124,7 +125,7 @@ describe("profile deletion", () => {
   it("requires login for a current 401 without treating it as successful deletion", async () => {
     const { scope, user, deletion } = await setup({ controlled: true });
 
-    await user.click(dialog().getByRole("button", { name: "Да" }));
+    await user.click(dialog().getByRole("button", { name: "Да, удалить" }));
     await deletion.waitForCalls(1);
     await act(async () => {
       deletion.current().resolve(jsonResponse(401, { code: "SESSION_EXPIRED" }));
@@ -139,7 +140,7 @@ describe("profile deletion", () => {
   it.each([204, 401, 500])("ignores a late %s after navigation away", async (status) => {
     const { scope, user, deletion } = await setup({ controlled: true });
 
-    await user.click(dialog().getByRole("button", { name: "Да" }));
+    await user.click(dialog().getByRole("button", { name: "Да, удалить" }));
     await deletion.waitForCalls(1);
     await act(async () => {
       scopeBind(routes.about.open, { scope })({});
@@ -167,7 +168,7 @@ describe("profile deletion", () => {
     const { scope, user, deletion, auth } = await setup({ controlled: true, controlledAuth: true });
     const nextSession = { ...sessionInfo, user: { ...sessionInfo.user, username: "next_account" } };
 
-    await user.click(dialog().getByRole("button", { name: "Да" }));
+    await user.click(dialog().getByRole("button", { name: "Да, удалить" }));
     await deletion.waitForCalls(1);
     const stale = deletion.current();
 
@@ -215,7 +216,7 @@ describe("profile deletion", () => {
     const { scope, user, deletion } = await setup({ controlled: true });
     const nextSession = { ...sessionInfo, user: { ...sessionInfo.user, username: "next_account" } };
 
-    await user.click(dialog().getByRole("button", { name: "Да" }));
+    await user.click(dialog().getByRole("button", { name: "Да, удалить" }));
     await deletion.waitForCalls(1);
     const stale = deletion.current();
 
@@ -238,7 +239,7 @@ describe("profile deletion", () => {
   it("keeps deletion pending after a local username update", async () => {
     const { scope, user, deletion } = await setup({ controlled: true });
 
-    await user.click(dialog().getByRole("button", { name: "Да" }));
+    await user.click(dialog().getByRole("button", { name: "Да, удалить" }));
     await deletion.waitForCalls(1);
 
     await act(async () => {

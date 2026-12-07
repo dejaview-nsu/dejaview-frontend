@@ -20,6 +20,7 @@ export const DeleteProfileDialog = () => {
     <ConfirmDialog
       isOpen={isOpen}
       title={TEXTS.title}
+      titleClassName="text-2xl/7.5 font-bold"
       cancelLabel={TEXTS.cancel}
       confirmLabel={TEXTS.confirm}
       closeLabel={TEXTS.close}
@@ -29,11 +30,7 @@ export const DeleteProfileDialog = () => {
       onCancel={() => dismiss()}
       onConfirm={() => confirm()}
     >
-      <div className="space-y-4">
-        <p>{TEXTS.text}</p>
-        <p>{TEXTS.warning}</p>
-        <p className="text-sm text-muted">{TEXTS.retained}</p>
-      </div>
+      <p>{TEXTS.text}</p>
     </ConfirmDialog>
   );
 };
