@@ -3,7 +3,7 @@ import { COMMON_ERRORS } from "./fixtures";
 import { clearMockLists } from "./lists";
 import { anonymizeMockRatings } from "./ratings";
 import { anonymizeMockReviews } from "./reviews";
-import { clearMockSession, getMockUsername, hasMockSession, markMockProfileDeleted } from "./session";
+import { clearMockSession, getMockAccountId, hasMockSession, markMockProfileDeleted } from "./session";
 import { MOCK_STORAGE_KEYS } from "./storage";
 import { type MockHandler, mockResponse, wait } from "./utils";
 
@@ -18,13 +18,13 @@ export const DELETE_PROFILE_SCENARIOS = [
 ] as const;
 
 export const deleteProfile: MockHandler = async ({ request, storage, delays }) => {
-  const username = getMockUsername(storage);
+  const accountId = getMockAccountId(storage);
   const authenticated = hasMockSession(storage);
   const scenario = storage.get(MOCK_STORAGE_KEYS.deleteProfileScenario);
 
   await wait(scenario === "slow" ? Math.max(delays.jsonMs, 3000) : delays.jsonMs, request.signal);
 
-  if (!authenticated || !hasMockSession(storage) || getMockUsername(storage) !== username)
+  if (!authenticated || !hasMockSession(storage) || getMockAccountId(storage) !== accountId)
     return mockResponse(401, COMMON_ERRORS.SESSION_REQUIRED);
 
   if (scenario === "SESSION_EXPIRED") {
@@ -38,10 +38,10 @@ export const deleteProfile: MockHandler = async ({ request, storage, delays }) =
   if (scenario === "NETWORK_ERROR" || scenario === "TIMEOUT")
     throw new TransportError(scenario === "TIMEOUT" ? "timeout" : "network");
 
-  anonymizeMockReviews(storage, username);
-  anonymizeMockRatings(storage, username);
+  anonymizeMockReviews(storage, accountId);
+  anonymizeMockRatings(storage, accountId);
   clearMockLists(storage);
-  markMockProfileDeleted(storage, username);
+  markMockProfileDeleted(storage, accountId);
   storage.remove(MOCK_STORAGE_KEYS.sessionAvatar);
   storage.remove(MOCK_STORAGE_KEYS.sessionPasswordless);
   clearMockSession(storage);

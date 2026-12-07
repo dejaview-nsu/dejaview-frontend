@@ -86,6 +86,95 @@ describe("profile deletion mock", () => {
     expect(await request("DELETE", `/reviews/${created.body.review_id}`)).toMatchObject({ status: 403 });
   });
 
+  it("deletes a renamed account by its stable identity and removes only its private data", async () => {
+    const { storage, request, login } = setup();
+    await login();
+    storage.set(MOCK_STORAGE_KEYS.sessionAvatar, "https://example.com/avatar.png");
+    storage.set(MOCK_STORAGE_KEYS.sessionPasswordless, "true");
+    await request("PUT", "/users/me/lists/watched/157336");
+    await request("PUT", "/movies/157336/rating", { score: 9 });
+    await request("PUT", "/reviews/1/reaction", { reaction: "like" });
+    const created = await request("POST", "/movies/157336/reviews", {
+      verdict: "positive",
+      title: "Сохранённый отзыв",
+      body: "Хороший фильм. ".repeat(30),
+    });
+
+    expect((await request("PUT", "/users/me/username", { username: "RenamedAuthor" })).status).toBe(204);
+    await login("another_user");
+    await request("PUT", "/users/me/lists/watched/603");
+    await request("PUT", "/movies/157336/rating", { score: 7 });
+    await request("PUT", `/reviews/${created.body.review_id}/reaction`, { reaction: "like" });
+    await request("PUT", "/users/me/username", { username: "OtherAuthor" });
+    await login("renamedauthor");
+
+    expect((await request("GET", "/users/me")).body.username).toBe("RenamedAuthor");
+    expect((await request("GET", "/users/me/reviews")).body.items[0].review.username).toBe("RenamedAuthor");
+    expect(
+      (await request("GET", "/movies/157336/reviews")).body.reviews.find(
+        ({ review_id }: { review_id: number }) => review_id === 1,
+      ).likes,
+    ).toBe(19);
+    expect((await request("DELETE", "/users/me")).status).toBe(204);
+
+    const reviews = zMovieReviewsPage.parse((await request("GET", "/movies/157336/reviews?sort=newest")).body);
+
+    expect(reviews.reviews.find(({ review_id }) => review_id === created.body.review_id)).toMatchObject({
+      username: null,
+      title: created.body.title,
+      body: created.body.body,
+      likes: 1,
+    });
+    expect((await request("GET", "/movies/157336")).body).toMatchObject({ ratings_count: 2, average_rating: 8 });
+    expect(
+      (await request("GET", "/movies/157336/reviews")).body.reviews.find(
+        ({ review_id }: { review_id: number }) => review_id === 1,
+      ).likes,
+    ).toBe(18);
+    expect(storage.get(`${MOCK_STORAGE_KEYS.lists}:delete_profile_author`)).toBeNull();
+    expect(storage.get(MOCK_STORAGE_KEYS.sessionAvatar)).toBeNull();
+    expect(storage.get(MOCK_STORAGE_KEYS.sessionPasswordless)).toBeNull();
+    expect(JSON.parse(storage.get(MOCK_STORAGE_KEYS.usernames) ?? "[]")).toEqual([["another_user", "OtherAuthor"]]);
+    expect(JSON.parse(storage.get(MOCK_STORAGE_KEYS.reviewReactions) ?? "[]")).toEqual([
+      { reviewId: created.body.review_id, username: "another_user", reaction: "like" },
+    ]);
+    expect(JSON.parse(storage.get(MOCK_STORAGE_KEYS.ratings) ?? "{}")).not.toHaveProperty("delete_profile_author");
+
+    for (const username of ["delete_profile_author", "DELETE_PROFILE_AUTHOR", "RenamedAuthor", "renamedauthor"]) {
+      expect(await login(username)).toMatchObject({ status: 400, body: { code: "AUTH_INVALID_CREDENTIALS" } });
+      expect((await request("GET", "/auth/session")).status).toBe(401);
+    }
+
+    expect((await login("OtherAuthor")).status).toBe(200);
+    expect((await request("GET", "/users/me/lists/watched")).body).toMatchObject({
+      total: 1,
+      movies: [{ movie_id: 603 }],
+    });
+    expect((await request("GET", "/users/me/ratings")).body).toMatchObject({
+      total: 1,
+      movies: [{ movie_id: 157336, user_rating: 7 }],
+    });
+  });
+
+  it("keeps a delayed deletion bound to the same account when its username changes", async () => {
+    const { storage, request, login } = setup();
+    await login();
+    storage.set(MOCK_STORAGE_KEYS.deleteProfileScenario, "slow");
+    vi.useFakeTimers();
+    const deletion = request("DELETE", "/users/me");
+    const rename = request("PUT", "/users/me/username", { username: "RenamedAuthor" });
+
+    await vi.advanceTimersByTimeAsync(0);
+    expect((await rename).status).toBe(204);
+    await vi.advanceTimersByTimeAsync(3000);
+
+    expect((await deletion).status).toBe(204);
+    vi.useRealTimers();
+
+    expect((await login()).status).toBe(400);
+    expect((await login("RenamedAuthor")).status).toBe(400);
+  });
+
   it.each([
     ["error", 500, "INTERNAL_ERROR"],
     ["RATE_LIMITED", 429, "RATE_LIMITED"],

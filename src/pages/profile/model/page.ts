@@ -1,7 +1,8 @@
 import { invoke } from "@withease/factories";
-import { createEvent, createStore, sample } from "effector";
+import { createEvent, createStore, merge, sample } from "effector";
 
 import { createChangePasswordFactory } from "@/features/change-password";
+import { $$changeUsername } from "@/features/change-username";
 import { createDeleteProfileFactory } from "@/features/delete-profile";
 import { $$listRemoval, type ListRemoval } from "@/features/movie-lists";
 import { $$movieRating } from "@/features/movie-rating";
@@ -38,7 +39,7 @@ export const $$signOutDialog = invoke(createSignOutDialogFactory, {
 });
 export const $$deleteProfile = invoke(createDeleteProfileFactory, {
   $authenticated: $$session.outputs.$isAuthenticated,
-  sessionChanged: $$session.outputs.sessionChanged,
+  sessionChanged: merge([$$session.outputs.sessionChanged, $$session.outputs.sessionReplaced]).map(() => undefined),
 });
 
 const { readyRoute } = $$profile.outputs;
@@ -168,6 +169,7 @@ sample({
     $$profileReviews.inputs.closed,
     $$profileReviewEditor.inputs.deactivated,
     $$changePassword.inputs.reset,
+    $$changeUsername.inputs.closed,
     $$signOutDialog.inputs.closed,
     $$deleteProfile.inputs.closed,
   ],
@@ -191,6 +193,11 @@ sample({ clock: $$changePassword.outputs.succeeded, target: $$session.inputs.pas
 sample({ clock: $$deleteProfile.outputs.deleted, target: $$session.inputs.profileDeleted });
 
 sample({ clock: $$deleteProfile.outputs.unauthorized, target: sessionRequired });
+
+sample({
+  clock: $$session.outputs.usernameUpdated,
+  target: [$$userProfile.inputs.refreshed, $$profileReviews.inputs.refreshed],
+});
 
 sample({
   clock: comingSoonPressed,

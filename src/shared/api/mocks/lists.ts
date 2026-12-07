@@ -6,7 +6,7 @@ import { TransportError } from "../transport/errors";
 import { COMMON_ERRORS } from "./fixtures";
 import { findMockMovie } from "./movies";
 import { movieRatingSummary, readUserRatingRecords } from "./ratings";
-import { clearMockSession, getMockUsername, hasMockSession } from "./session";
+import { clearMockSession, getMockAccountId, hasMockSession } from "./session";
 import { MOCK_STORAGE_KEYS, type MockStorage } from "./storage";
 import { type MockHandler, mockResponse, wait } from "./utils";
 
@@ -18,7 +18,7 @@ const zStoredLists = z.object({
 });
 
 const storageKey = (storage: MockStorage) =>
-  `${MOCK_STORAGE_KEYS.lists}:${encodeURIComponent(getMockUsername(storage))}`;
+  `${MOCK_STORAGE_KEYS.lists}:${encodeURIComponent(getMockAccountId(storage))}`;
 
 export const clearMockLists = (storage: MockStorage) => storage.remove(storageKey(storage));
 
@@ -106,12 +106,12 @@ export const toListMovie = (movieId: number, storage: MockStorage, userRating: n
 };
 
 export const userMovieLists: MockHandler = async ({ request, storage, delays }) => {
-  const username = getMockUsername(storage);
+  const account = getMockAccountId(storage);
   const authenticated = hasMockSession(storage);
 
   await wait(delays.jsonMs, request.signal);
 
-  if (!authenticated || !hasMockSession(storage) || username !== getMockUsername(storage))
+  if (!authenticated || !hasMockSession(storage) || account !== getMockAccountId(storage))
     return mockResponse(401, COMMON_ERRORS.SESSION_REQUIRED);
 
   const scenario = storage.get(MOCK_STORAGE_KEYS.listScenario);

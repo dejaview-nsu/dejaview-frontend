@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { getMockUsername } from "./session";
+import { getMockAccountId } from "./session";
 import { MOCK_STORAGE_KEYS, type MockStorage } from "./storage";
 
 export const ratingScore = z.number().int().min(1).max(10);
@@ -20,25 +20,25 @@ const readRatings = (storage: MockStorage) => {
   }
 };
 
-export const readUserRatingRecords = (storage: MockStorage) => readRatings(storage)[getMockUsername(storage)] ?? {};
+export const readUserRatingRecords = (storage: MockStorage) => readRatings(storage)[getMockAccountId(storage)] ?? {};
 
 export const readUserRatings = (storage: MockStorage): Record<string, number> =>
   Object.fromEntries(Object.entries(readUserRatingRecords(storage)).map(([id, rating]) => [id, rating.score]));
 
 export const saveMockRating = (storage: MockStorage, movieId: number, score: number | null) => {
   const all = readRatings(storage);
-  const username = getMockUsername(storage);
-  const scores = { ...all[username] };
+  const account = getMockAccountId(storage);
+  const scores = { ...all[account] };
 
   if (score === null) delete scores[movieId];
   else scores[movieId] = { score, createdAt: scores[movieId]?.createdAt ?? Date.now() };
 
-  storage.set(MOCK_STORAGE_KEYS.ratings, JSON.stringify({ ...all, [username]: scores }));
+  storage.set(MOCK_STORAGE_KEYS.ratings, JSON.stringify({ ...all, [account]: scores }));
 };
 
-export const anonymizeMockRatings = (storage: MockStorage, username: string) => {
+export const anonymizeMockRatings = (storage: MockStorage, accountId: string) => {
   const all = readRatings(storage);
-  const ratings = all[username];
+  const ratings = all[accountId];
 
   if (!ratings) return;
 
@@ -47,7 +47,7 @@ export const anonymizeMockRatings = (storage: MockStorage, username: string) => 
   while (Object.hasOwn(all, `:deleted:${index}`)) index++;
 
   all[`:deleted:${index}`] = ratings;
-  delete all[username];
+  delete all[accountId];
   storage.set(MOCK_STORAGE_KEYS.ratings, JSON.stringify(all));
 };
 

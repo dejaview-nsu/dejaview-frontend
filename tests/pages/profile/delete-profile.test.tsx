@@ -14,7 +14,7 @@ import { createMockTransport, MOCK_STORAGE_KEYS, NO_MOCK_DELAYS } from "@/shared
 import { router, routes } from "@/shared/routes";
 
 import { createControlledTransport, jsonResponse } from "../../controlled-transport";
-import { createTestMockStorage, setupApiScope } from "../../session-scope";
+import { createTestMockStorage, sessionInfo, setupApiScope } from "../../session-scope";
 import { userEventSetup } from "../../test-utils";
 
 const renderApp = (scope: Scope) =>
@@ -26,23 +26,30 @@ const renderApp = (scope: Scope) =>
     </Provider>,
   );
 
-const setup = async ({ controlled = false, initialEntry = "/profile" } = {}) => {
+const setup = async ({ controlled = false, controlledAuth = false, initialEntry = "/profile" } = {}) => {
   const storage = createTestMockStorage();
   storage.set(MOCK_STORAGE_KEYS.session, "authenticated");
   const mock = createMockTransport({ storage, delays: NO_MOCK_DELAYS });
   const deletion = createControlledTransport({ ignoreAbort: true });
-  const transport = vi.fn<Transport>((request) =>
-    controlled && request.method === "DELETE" && request.path === "/users/me"
-      ? deletion.transport(request)
-      : mock(request),
-  );
+  const auth = createControlledTransport({ ignoreAbort: true });
+  let sessionReady = false;
+  const transport = vi.fn<Transport>((request) => {
+    if (controlled && request.method === "DELETE" && request.path === "/users/me") {
+      return deletion.transport(request);
+    }
+
+    if (sessionReady && controlledAuth && request.path.startsWith("/auth/")) return auth.transport(request);
+
+    return mock(request);
+  });
   const { scope } = await act(() => setupApiScope({ initialEntry, transport }));
+  sessionReady = true;
   renderApp(scope);
   const user = userEventSetup();
 
   await user.click(await screen.findByRole("button", { name: "Удалить профиль" }));
 
-  return { scope, user, storage, transport, deletion };
+  return { scope, user, storage, transport, deletion, auth };
 };
 
 const dialog = () => within(screen.getByRole("alertdialog", { name: "Удаление профиля" }));
@@ -147,5 +154,109 @@ describe("profile deletion", () => {
     expect(scope.getState(router.$path)).toBe("/about");
     expect(scope.getState($$session.outputs.$status)).toBe("authenticated");
     expect(scope.getState($$deleteProfile.outputs.$isOpen)).toBe(false);
+  });
+
+  it.each([
+    ["session", 204],
+    ["session", 401],
+    ["login", 204],
+    ["login", 401],
+    ["logout", 204],
+    ["logout", 401],
+  ] as const)("cancels deletion when %s starts and ignores its late %s", async (operation, status) => {
+    const { scope, user, deletion, auth } = await setup({ controlled: true, controlledAuth: true });
+    const nextSession = { ...sessionInfo, user: { ...sessionInfo.user, username: "next_account" } };
+
+    await user.click(dialog().getByRole("button", { name: "Да" }));
+    await deletion.waitForCalls(1);
+    const stale = deletion.current();
+
+    await act(async () => {
+      if (operation === "session") scopeBind($$session.inputs.sessionCheckRequested, { scope })();
+      else if (operation === "logout") scopeBind($$session.inputs.signedOut, { scope })();
+      else scopeBind($$session.inputs.signedIn, { scope })({ login: "next_account", password: "Kino#2026" });
+
+      await auth.waitForCalls(1);
+    });
+
+    expect(stale.request.signal?.aborted).toBe(true);
+    expect(scope.getState($$deleteProfile.outputs.$isOpen)).toBe(false);
+    expect(scope.getState($$deleteProfile.outputs.$pending)).toBe(false);
+
+    await act(async () => {
+      stale.resolve(jsonResponse(status, status === 204 ? "" : { code: "SESSION_EXPIRED" }));
+    });
+    expect(auth.current().request.signal?.aborted).toBe(false);
+    expect(scope.getState($$session.outputs.$status)).toBe("authenticated");
+
+    await act(async () => {
+      auth
+        .current()
+        .resolve(jsonResponse(operation === "logout" ? 204 : 200, operation === "logout" ? "" : nextSession));
+
+      if (operation === "login") {
+        await auth.waitForCalls(2);
+        auth.current().resolve(jsonResponse(200, nextSession));
+      }
+
+      await allSettled(scope);
+    });
+
+    if (operation === "logout") {
+      expect(scope.getState($$session.outputs.$status)).toBe("guest");
+      await act(() => allSettled($$session.inputs.sessionCreated, { scope, params: nextSession }));
+    }
+
+    expect(scope.getState($$session.outputs.$status)).toBe("authenticated");
+    expect(scope.getState($$session.outputs.$user)).toEqual(nextSession.user);
+  });
+
+  it.each([204, 401])("keeps a replacement session after a late deletion %s", async (status) => {
+    const { scope, user, deletion } = await setup({ controlled: true });
+    const nextSession = { ...sessionInfo, user: { ...sessionInfo.user, username: "next_account" } };
+
+    await user.click(dialog().getByRole("button", { name: "Да" }));
+    await deletion.waitForCalls(1);
+    const stale = deletion.current();
+
+    await act(async () => {
+      scopeBind($$session.inputs.sessionCreated, { scope })(nextSession);
+    });
+    expect(stale.request.signal?.aborted).toBe(true);
+
+    await act(async () => {
+      stale.resolve(jsonResponse(status, status === 204 ? "" : { code: "SESSION_EXPIRED" }));
+      await allSettled(scope);
+    });
+
+    expect(scope.getState($$session.outputs.$user)).toEqual(nextSession.user);
+    expect(scope.getState($$session.outputs.$status)).toBe("authenticated");
+    expect(scope.getState(router.$path)).toBe("/profile");
+    expect(scope.getState($$deleteProfile.outputs.$isOpen)).toBe(false);
+  });
+
+  it("keeps deletion pending after a local username update", async () => {
+    const { scope, user, deletion } = await setup({ controlled: true });
+
+    await user.click(dialog().getByRole("button", { name: "Да" }));
+    await deletion.waitForCalls(1);
+
+    await act(async () => {
+      scopeBind($$session.inputs.usernameSaved, { scope })("renamed_account");
+    });
+
+    expect(scope.getState($$session.outputs.$user)?.username).toBe("renamed_account");
+    expect(deletion.current().request.signal?.aborted).toBe(false);
+    expect(scope.getState($$deleteProfile.outputs.$isOpen)).toBe(true);
+    expect(scope.getState($$deleteProfile.outputs.$pending)).toBe(true);
+
+    await act(async () => {
+      deletion.current().resolve(jsonResponse(204, ""));
+      await allSettled(scope);
+    });
+
+    expect(scope.getState($$session.outputs.$user)).toBeNull();
+    expect(scope.getState($$session.outputs.$status)).toBe("guest");
+    expect(scope.getState(router.$path)).toBe("/");
   });
 });

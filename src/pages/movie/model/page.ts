@@ -147,7 +147,7 @@ sample({
 });
 
 sample({
-  clock: $$session.outputs.statusResolved,
+  clock: [$$session.outputs.statusResolved, $$session.outputs.usernameUpdated],
   filter: routes.movie.$isOpened,
   target: $$movie.$$reviews.inputs.refreshed,
 });

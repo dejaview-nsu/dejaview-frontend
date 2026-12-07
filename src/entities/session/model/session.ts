@@ -30,8 +30,10 @@ export const createSessionFactory = createFactory(() => {
   const signOutFailed = createEvent<ApiError>();
   const passwordSet = createEvent();
   const profileDeleted = createEvent();
+  const usernameSaved = createEvent<string>();
   const signOutCompleted = createEvent();
   const sessionCreated = createEvent<SessionInfo>();
+  const sessionUserReceived = createEvent<SessionUser | null>();
   const sessionInvalidated = createEvent();
   const statusResolved = createEvent<Exclude<SessionStatus, "unknown">>();
   const loginDialogRequested = createEvent<{ path: string; replace: boolean }>();
@@ -54,10 +56,38 @@ export const createSessionFactory = createFactory(() => {
   const $isSigningOut = signOutMutation.$pending;
   const $canSignIn = combine($isSigningIn, $isSigningOut, (signingIn, signingOut) => !signingIn && !signingOut);
   const $canSignOut = combine($isAuthenticated, $isSigningOut, (authenticated, pending) => authenticated && !pending);
-  const $userKey = $user.map((user) => user?.username ?? null);
-  const sessionChanged = merge([$userKey.updates, sessionCreated, signInMutation.finished.success]).map(
+  // Only session responses can replace the account. A local username update keeps its pending operations.
+  const sessionUserResolved = sample({
+    clock: sessionUserReceived,
+    source: $user,
+    fn: (previous, user) => ({ user, changed: previous?.username !== user?.username }),
+  });
+  const sessionUserChanged = sample({ clock: sessionUserResolved, filter: ({ changed }) => changed });
+  const sessionChanged = merge([sessionUserChanged, sessionCreated, signInMutation.finished.success]).map(
     () => undefined,
   );
+
+  const $canUpdateUser = combine(
+    $isAuthenticated,
+    $canSignIn,
+    sessionQuery.$pending,
+    (authenticated, canSignIn, checking) => authenticated && canSignIn && !checking,
+  );
+  const sessionCleared = sample({ clock: statusResolved, filter: (status) => status === "guest" });
+  const sessionReplaced = merge([sessionCheckRequested, sessionCreated, signInStarted, signOutStarted, sessionCleared]);
+
+  const usernameUpdated = sample({
+    clock: usernameSaved,
+    filter: $canUpdateUser,
+  });
+
+  sample({
+    clock: usernameUpdated,
+    source: $user,
+    filter: (user) => user !== null,
+    fn: (user, username) => ({ ...user!, username }),
+    target: $user,
+  });
 
   concurrency(sessionQuery, { strategy: "TAKE_LATEST", abortAll: authCancelled });
 
@@ -125,8 +155,6 @@ export const createSessionFactory = createFactory(() => {
     target: $$notifications.inputs.shown,
   });
 
-  sample({ clock: sessionQuery.finished.success, fn: () => "authenticated" as const, target: statusResolved });
-
   sample({
     clock: [sessionQuery.finished.failure, signOutCompleted],
     fn: () => "guest" as const,
@@ -137,9 +165,18 @@ export const createSessionFactory = createFactory(() => {
 
   sample({ clock: sessionInvalidated, fn: () => "guest" as const, target: statusResolved });
 
-  sample({ clock: sessionQuery.finished.success, fn: ({ result }) => result.user, target: $user });
+  sample({ clock: sessionQuery.finished.success, fn: ({ result }) => result.user, target: sessionUserReceived });
 
-  sample({ clock: sessionCreated, fn: ({ user }) => user, target: $user });
+  sample({ clock: sessionCreated, fn: ({ user }) => user, target: sessionUserReceived });
+
+  sample({ clock: sessionUserResolved, fn: ({ user }) => user, target: $user });
+
+  sample({
+    clock: sessionUserResolved,
+    filter: ({ user }) => user !== null,
+    fn: () => "authenticated" as const,
+    target: statusResolved,
+  });
 
   sample({
     clock: passwordSet,
@@ -149,9 +186,7 @@ export const createSessionFactory = createFactory(() => {
     target: $user,
   });
 
-  sample({ clock: sessionCreated, fn: () => "authenticated" as const, target: statusResolved });
-
-  sample({ clock: statusResolved, filter: (status) => status === "guest", fn: () => null, target: $user });
+  sample({ clock: sessionCleared, fn: () => null, target: sessionUserReceived });
 
   sample({
     clock: signOutCompleted,
@@ -228,6 +263,7 @@ export const createSessionFactory = createFactory(() => {
       signOutRequested,
       passwordSet,
       profileDeleted,
+      usernameSaved,
       sessionCreated,
       sessionInvalidated,
       loginRequired,
@@ -237,6 +273,7 @@ export const createSessionFactory = createFactory(() => {
     outputs: {
       $status: readonly($status),
       $user: readonly($user),
+      $canUpdateUser,
       $isAuthenticated,
       $isSigningIn: readonly($isSigningIn),
       $isSigningOut: readonly($isSigningOut),
@@ -246,6 +283,8 @@ export const createSessionFactory = createFactory(() => {
       loginDialogDismissed: readonly(loginDialogDismissed),
       statusResolved: readonly(statusResolved),
       sessionChanged,
+      usernameUpdated: readonly(usernameUpdated),
+      sessionReplaced: readonly(sessionReplaced),
       signOutFailed: readonly(signOutFailed),
     },
   };

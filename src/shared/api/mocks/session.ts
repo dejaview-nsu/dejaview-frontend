@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 import {
   COMMON_ERRORS,
   createSessionInfo,
@@ -38,19 +40,51 @@ const resolveLoginScenario = (storage: MockStorage): LoginScenario | null => {
   return value;
 };
 
-export const hasMockSession = (storage: MockStorage) => storage.get(MOCK_STORAGE_KEYS.session) === AUTHENTICATED;
+export const hasMockSession = (storage: MockStorage) =>
+  storage.get(MOCK_STORAGE_KEYS.session) === AUTHENTICATED && !isDeletedAccountId(storage, getMockAccountId(storage));
 
-export const getMockUsername = (storage: MockStorage) =>
+export const getMockAccountId = (storage: MockStorage) =>
   storage.get(MOCK_STORAGE_KEYS.sessionUser) ?? SESSION_USER.username;
 
-export const isMockProfileDeleted = (storage: MockStorage, username: string) =>
-  storage.get(`${MOCK_STORAGE_KEYS.deletedProfiles}:${encodeURIComponent(username)}`) === "true";
+const deletedProfileKey = (accountId: string) =>
+  `${MOCK_STORAGE_KEYS.deletedProfiles}:${encodeURIComponent(accountId.toLowerCase())}`;
 
-export const markMockProfileDeleted = (storage: MockStorage, username: string) =>
-  storage.set(`${MOCK_STORAGE_KEYS.deletedProfiles}:${encodeURIComponent(username)}`, "true");
+const isDeletedAccountId = (storage: MockStorage, accountId: string) =>
+  storage.get(deletedProfileKey(accountId)) === "true";
+
+export const isMockProfileDeleted = (storage: MockStorage, username: string) =>
+  isDeletedAccountId(storage, resolveMockAccountId(storage, username));
+
+export const markMockProfileDeleted = (storage: MockStorage, accountId: string) => {
+  const usernames = readMockUsernames(storage);
+  const username = usernames.get(accountId) ?? accountId;
+
+  storage.set(deletedProfileKey(accountId), "true");
+  storage.set(deletedProfileKey(username), "true");
+  usernames.delete(accountId);
+  storage.set(MOCK_STORAGE_KEYS.usernames, JSON.stringify([...usernames]));
+};
+
+const usernamesSchema = z.array(z.tuple([z.string(), z.string()]));
+
+export const readMockUsernames = (storage: MockStorage): Map<string, string> => {
+  try {
+    return new Map(usernamesSchema.parse(JSON.parse(storage.get(MOCK_STORAGE_KEYS.usernames) ?? "[]")));
+  } catch {
+    return new Map();
+  }
+};
+
+export const getMockAccountUsername = (storage: MockStorage, accountId: string) =>
+  readMockUsernames(storage).get(accountId) ?? accountId;
+
+export const getMockUsername = (storage: MockStorage) => getMockAccountUsername(storage, getMockAccountId(storage));
+
+const resolveMockAccountId = (storage: MockStorage, username: string) =>
+  [...readMockUsernames(storage)].find(([, name]) => name.toLowerCase() === username.toLowerCase())?.[0] ?? username;
 
 export const startMockSession = (storage: MockStorage, username: string = SESSION_USER.username) => {
-  storage.set(MOCK_STORAGE_KEYS.sessionUser, username);
+  storage.set(MOCK_STORAGE_KEYS.sessionUser, resolveMockAccountId(storage, username));
   storage.set(MOCK_STORAGE_KEYS.session, AUTHENTICATED);
 };
 
