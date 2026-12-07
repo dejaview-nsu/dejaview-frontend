@@ -29,6 +29,7 @@ export const createSessionFactory = createFactory(() => {
   const signOutStarted = createEvent<SignOutErrorDisplay>();
   const signOutFailed = createEvent<ApiError>();
   const passwordSet = createEvent();
+  const profileDeleted = createEvent();
   const signOutCompleted = createEvent();
   const sessionCreated = createEvent<SessionInfo>();
   const sessionInvalidated = createEvent();
@@ -38,7 +39,7 @@ export const createSessionFactory = createFactory(() => {
   const loginDialogDismissed = createEvent();
   const loginDialogClosed = createEvent();
 
-  const authCancelled = merge([signInCancelled, signOutStarted]);
+  const authCancelled = merge([signInCancelled, signOutStarted, profileDeleted]);
 
   const $status = createStore<SessionStatus>("unknown");
   const $user = createStore<SessionUser | null>(null);
@@ -63,7 +64,7 @@ export const createSessionFactory = createFactory(() => {
   // TAKE_FIRST retains its lock after abort; duplicate submissions are gated by $canSignIn.
   concurrency(signInMutation, { strategy: "TAKE_LATEST", abortAll: authCancelled });
 
-  concurrency(signOutMutation, { strategy: "TAKE_FIRST" });
+  concurrency(signOutMutation, { strategy: "TAKE_LATEST", abortAll: profileDeleted });
 
   sample({ clock: appStarted, target: sessionCheckRequested });
 
@@ -101,6 +102,8 @@ export const createSessionFactory = createFactory(() => {
   sample({ clock: signOutStarted, fn: () => undefined, target: signOutMutation.start });
 
   sample({ clock: signOutMutation.finished.success, target: signOutCompleted });
+
+  sample({ clock: profileDeleted, target: signOutCompleted });
 
   sample({
     clock: signOutMutation.finished.failure,
@@ -224,6 +227,7 @@ export const createSessionFactory = createFactory(() => {
       signedOut,
       signOutRequested,
       passwordSet,
+      profileDeleted,
       sessionCreated,
       sessionInvalidated,
       loginRequired,

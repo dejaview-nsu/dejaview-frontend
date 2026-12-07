@@ -43,6 +43,12 @@ export const hasMockSession = (storage: MockStorage) => storage.get(MOCK_STORAGE
 export const getMockUsername = (storage: MockStorage) =>
   storage.get(MOCK_STORAGE_KEYS.sessionUser) ?? SESSION_USER.username;
 
+export const isMockProfileDeleted = (storage: MockStorage, username: string) =>
+  storage.get(`${MOCK_STORAGE_KEYS.deletedProfiles}:${encodeURIComponent(username)}`) === "true";
+
+export const markMockProfileDeleted = (storage: MockStorage, username: string) =>
+  storage.set(`${MOCK_STORAGE_KEYS.deletedProfiles}:${encodeURIComponent(username)}`, "true");
+
 export const startMockSession = (storage: MockStorage, username: string = SESSION_USER.username) => {
   storage.set(MOCK_STORAGE_KEYS.sessionUser, username);
   storage.set(MOCK_STORAGE_KEYS.session, AUTHENTICATED);
@@ -92,6 +98,12 @@ export const login: MockHandler = async ({ request, storage, delays }) => {
 
   const body = request.body as { login?: unknown } | undefined;
   const username = typeof body?.login === "string" ? body.login.trim() : SESSION_USER.username;
+
+  if (isMockProfileDeleted(storage, username || SESSION_USER.username)) {
+    const { status, body: error } = LOGIN_ERRORS.INVALID_CREDENTIALS;
+
+    return mockResponse(status, error);
+  }
 
   startMockSession(storage, username || SESSION_USER.username);
 

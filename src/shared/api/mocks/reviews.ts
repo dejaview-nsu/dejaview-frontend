@@ -56,6 +56,14 @@ const readRecords = (storage: MockStorage): StoredReview[] => {
 const saveRecords = (storage: MockStorage, records: StoredReview[]) =>
   storage.set(MOCK_STORAGE_KEYS.authoredReviews, JSON.stringify(records));
 
+export const anonymizeMockReviews = (storage: MockStorage, username: string) => {
+  const records = readRecords(storage).map((entry) =>
+    entry.review.username === username ? { ...entry, review: { ...entry.review, username: null } } : entry,
+  );
+
+  saveRecords(storage, records);
+};
+
 export const readMyReviewRecords = (storage: MockStorage) => {
   const username = getMockUsername(storage);
   const records = readRecords(storage);

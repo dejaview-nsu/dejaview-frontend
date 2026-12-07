@@ -20,6 +20,8 @@ const zStoredLists = z.object({
 const storageKey = (storage: MockStorage) =>
   `${MOCK_STORAGE_KEYS.lists}:${encodeURIComponent(getMockUsername(storage))}`;
 
+export const clearMockLists = (storage: MockStorage) => storage.remove(storageKey(storage));
+
 const DEMO_LISTS: UserLists = {
   want_to_watch: [157336, 603, 27205, 530915, 423, 49046, 332562, 1000001, 900000, 900001, 900002, 900003, 900004],
   watched: [603, 27205, 423, 157336],

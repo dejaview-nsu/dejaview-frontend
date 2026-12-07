@@ -246,7 +246,7 @@ describe("sign out", () => {
       signOut();
       await transport.waitForCalls(beforeLogout + 1);
       expect(cancelled.request.signal?.aborted).toBe(true);
-      expect(scope.getState($$session.outputs.$isSigningIn)).toBe(false);
+      await vi.waitFor(() => expect(scope.getState($$session.outputs.$isSigningIn)).toBe(false));
       signIn(credentials);
       expect(transport.calls).toHaveLength(beforeLogout + 1);
 

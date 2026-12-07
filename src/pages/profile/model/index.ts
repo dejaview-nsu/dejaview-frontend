@@ -1,5 +1,6 @@
 export {
   $$changePassword,
+  $$deleteProfile,
   $$profile,
   $$profileLists,
   $$profileReviews,
