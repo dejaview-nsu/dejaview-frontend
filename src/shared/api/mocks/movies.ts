@@ -2,7 +2,7 @@ import type { MovieCard, MovieReview } from "../generated";
 import { TransportError } from "../transport/errors";
 import { COMMON_ERRORS, FOUND_RESULTS, TEXT_FOUND_RESULTS } from "./fixtures";
 import { movieRatingSummary, ratingScore, saveMockRating } from "./ratings";
-import { getMockUsername, hasMockSession } from "./session";
+import { getMockAccountId, hasMockSession } from "./session";
 import { MOCK_STORAGE_KEYS } from "./storage";
 import { type MockHandler, mockResponse, wait } from "./utils";
 
@@ -131,10 +131,10 @@ export const movieCard: MockHandler = async ({ request, storage, delays }) => {
 
 export const movieRating: MockHandler = async ({ request, storage, delays }) => {
   const authenticated = hasMockSession(storage);
-  const username = getMockUsername(storage);
+  const account = getMockAccountId(storage);
   await wait(delays.jsonMs, request.signal);
 
-  if (!authenticated || !hasMockSession(storage) || getMockUsername(storage) !== username)
+  if (!authenticated || !hasMockSession(storage) || getMockAccountId(storage) !== account)
     return mockResponse(401, COMMON_ERRORS.SESSION_REQUIRED);
 
   if (storage.get(MOCK_STORAGE_KEYS.ratingScenario) === "error") return mockResponse(500, COMMON_ERRORS.INTERNAL_ERROR);

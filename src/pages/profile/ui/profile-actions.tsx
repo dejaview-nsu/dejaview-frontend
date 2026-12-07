@@ -4,13 +4,14 @@ import { LogOut, Trash2 } from "lucide-react";
 import { Button } from "@/shared/ui";
 
 import { PROFILE_TEXTS } from "../config";
-import { $$signOutDialog, comingSoonPressed } from "../model";
+import { $$deleteProfile, $$signOutDialog } from "../model";
+import { DeleteProfileDialog } from "./delete-profile-dialog";
 import { SignOutDialog } from "./sign-out-dialog";
 
 export const ProfileActions = () => {
-  const { openSignOut, showComingSoon } = useUnit({
+  const { openSignOut, openDeleteProfile } = useUnit({
     openSignOut: $$signOutDialog.inputs.opened,
-    showComingSoon: comingSoonPressed,
+    openDeleteProfile: $$deleteProfile.inputs.opened,
   });
 
   return (
@@ -19,11 +20,12 @@ export const ProfileActions = () => {
         <LogOut size={20} strokeWidth={1.75} aria-hidden="true" />
         {PROFILE_TEXTS.signOut}
       </Button>
-      <Button variant="brand-danger" onPress={() => showComingSoon()}>
+      <Button variant="brand-danger" onPress={() => openDeleteProfile()}>
         <Trash2 size={20} strokeWidth={1.75} aria-hidden="true" />
         {PROFILE_TEXTS.deleteProfile}
       </Button>
       <SignOutDialog />
+      <DeleteProfileDialog />
     </div>
   );
 };

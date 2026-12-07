@@ -47,6 +47,13 @@ export const PROFILE_TEXTS = {
   deletePhoto: "Удалить фото",
   signOut: "Выйти из профиля",
   deleteProfile: "Удалить профиль",
+  deleteProfileDialog: {
+    title: "Удаление профиля",
+    text: "Вы уверены, что хотите удалить профиль? Профиль нельзя будет восстановить",
+    cancel: "Нет",
+    confirm: "Да, удалить",
+    close: "Закрыть окно удаления профиля",
+  },
   signOutDialog: {
     title: "Выход из профиля",
     text: "Вы уверены, что хотите выйти из профиля?",

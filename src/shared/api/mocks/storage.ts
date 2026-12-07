@@ -7,6 +7,8 @@ export type MockStorage = {
 export const MOCK_STORAGE_KEYS = {
   session: "dejaview:mocks:session",
   sessionUser: "dejaview:mocks:session-user",
+  usernames: "dejaview:mocks:usernames",
+  usernameScenario: "dejaview:mocks:username",
   sessionPasswordless: "dejaview:mocks:session-passwordless",
   sessionAvatar: "dejaview:mocks:session-avatar",
   searchScenario: "dejaview:mocks:search",
@@ -21,6 +23,8 @@ export const MOCK_STORAGE_KEYS = {
   lists: "dejaview:mocks:lists",
   listScenario: "dejaview:mocks:list-scenario",
   profileScenario: "dejaview:mocks:profile",
+  deleteProfileScenario: "dejaview:mocks:delete-profile",
+  deletedProfiles: "dejaview:mocks:deleted-profiles",
 } as const;
 
 export const withScenarioEnv = (

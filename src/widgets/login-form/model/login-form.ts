@@ -27,6 +27,7 @@ export const createLoginFormFactory = createFactory(
     const fieldBlurred = createEvent<LoginField>();
     const submitted = createEvent();
     const reset = createEvent();
+    const resetStarted = createEvent<boolean>();
     const loginFailed = createEvent<ApiError>();
     const focusRequested = createEvent<LoginField>();
     const lockStarted = createEvent();
@@ -36,6 +37,7 @@ export const createLoginFormFactory = createFactory(
     const $checked = createStore<LoginField[]>([]);
     const $serverError = createStore<ApiError | null>(null);
     const $submittedLogin = createStore("");
+    const $ownsSignIn = createStore(false);
     const $confirmationSent = createStore(false);
     const $focusRequest = createStore<{ field: LoginField; id: number } | null>(null);
     const $lockSeconds = createStore(0);
@@ -112,7 +114,11 @@ export const createLoginFormFactory = createFactory(
 
     sample({ clock: $$captcha.outputs.accepted, target: $$resend.inputs.reset });
 
+    sample({ clock: $$captcha.outputs.accepted, fn: () => true, target: $ownsSignIn });
+
     sample({ clock: $$captcha.outputs.accepted, target: session.inputs.signedIn });
+
+    sample({ clock: $pending, filter: (pending) => !pending, fn: () => false, target: $ownsSignIn });
 
     sample({
       clock: session.outputs.$loginError,
@@ -173,25 +179,33 @@ export const createLoginFormFactory = createFactory(
 
     sample({ clock: $active, filter: (active) => !active, target: reset });
 
-    sample({ clock: reset, target: session.inputs.signInCancelled });
+    // Capture ownership before clearing the form; another form may own the pending login.
+    sample({
+      clock: reset,
+      source: { ownsSignIn: $ownsSignIn, pending: $pending },
+      fn: ({ ownsSignIn, pending }) => ownsSignIn && pending,
+      target: resetStarted,
+    });
 
-    sample({ clock: reset, target: $$resend.inputs.reset });
+    sample({ clock: resetStarted, filter: Boolean, target: session.inputs.signInCancelled });
 
-    sample({ clock: reset, target: $$oidcStart.inputs.reset });
+    sample({ clock: resetStarted, target: $$resend.inputs.reset });
 
-    sample({ clock: reset, fn: () => emptyLoginValues, target: $values });
+    sample({ clock: resetStarted, target: $$oidcStart.inputs.reset });
 
-    sample({ clock: reset, fn: () => [], target: $checked });
+    sample({ clock: resetStarted, fn: () => emptyLoginValues, target: $values });
 
-    sample({ clock: reset, fn: () => null, target: [$serverError, $focusRequest] });
+    sample({ clock: resetStarted, fn: () => [], target: $checked });
 
-    sample({ clock: reset, fn: () => "", target: $submittedLogin });
+    sample({ clock: resetStarted, fn: () => null, target: [$serverError, $focusRequest] });
 
-    sample({ clock: reset, fn: () => false, target: $confirmationSent });
+    sample({ clock: resetStarted, fn: () => "", target: $submittedLogin });
 
-    sample({ clock: reset, fn: () => 0, target: $lockSeconds });
+    sample({ clock: resetStarted, fn: () => false, target: [$ownsSignIn, $confirmationSent] });
 
-    sample({ clock: reset, target: lockStopped });
+    sample({ clock: resetStarted, fn: () => 0, target: $lockSeconds });
+
+    sample({ clock: resetStarted, target: lockStopped });
 
     return {
       inputs: { fieldChanged, fieldBlurred, submitted, reset },
