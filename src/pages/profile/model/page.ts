@@ -6,6 +6,7 @@ import { $$changeUsername } from "@/features/change-username";
 import { createDeleteProfileFactory } from "@/features/delete-profile";
 import { $$listRemoval, type ListRemoval } from "@/features/movie-lists";
 import { $$movieRating } from "@/features/movie-rating";
+import { $$profileAvatar } from "@/features/profile-avatar";
 import { createReviewEditor } from "@/features/review-editor";
 
 import { $$session, createAuthorizedRouteFactory } from "@/entities/session";
@@ -47,7 +48,6 @@ const { readyRoute } = $$profile.outputs;
 const $pendingOnEntry = createStore<ListRemoval[]>([]);
 
 export const tabSelected = createEvent<ProfileTab>();
-export const comingSoonPressed = createEvent();
 
 const $rawTab = router.$query.map((query) => query.tab ?? null);
 
@@ -171,6 +171,7 @@ sample({
     $$changePassword.inputs.reset,
     $$changeUsername.inputs.closed,
     $$signOutDialog.inputs.closed,
+    $$profileAvatar.inputs.closed,
     $$deleteProfile.inputs.closed,
   ],
 });
@@ -197,10 +198,4 @@ sample({ clock: $$deleteProfile.outputs.unauthorized, target: sessionRequired })
 sample({
   clock: $$session.outputs.usernameUpdated,
   target: [$$userProfile.inputs.refreshed, $$profileReviews.inputs.refreshed],
-});
-
-sample({
-  clock: comingSoonPressed,
-  fn: () => ({ text: PROFILE_TEXTS.comingSoon, tone: "info" as const }),
-  target: $$notifications.inputs.shown,
 });

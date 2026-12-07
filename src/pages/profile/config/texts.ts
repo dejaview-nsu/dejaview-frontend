@@ -40,7 +40,6 @@ export const PROFILE_TEXTS = {
   remove: "Удалить",
   removeLabel: (title: string) => `Удалить «${title}» из списка`,
   removeFailed: INTERNAL_ERROR_MESSAGE,
-  comingSoon: "Скоро будет готово",
   securityTitle: "Безопасность",
   editName: "Изменить имя",
   changePhoto: "Изменить фото",

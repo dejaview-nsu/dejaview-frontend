@@ -16,8 +16,9 @@ export const userMenuPopoverStyle =
   "z-50 border-2 border-border-strong bg-card p-3.5 font-body text-ink shadow-hard-lg";
 
 export const UserMenu = ({ className }: { className?: string }) => {
-  const { user, isSigningOut, signOut, openProfile } = useUnit({
+  const { user, avatar, isSigningOut, signOut, openProfile } = useUnit({
     user: $$session.outputs.$user,
+    avatar: $$session.outputs.$avatarUrl,
     isSigningOut: $$session.outputs.$isSigningOut,
     signOut: $$session.inputs.signedOut,
     openProfile: routes.profile.open,
@@ -36,9 +37,20 @@ export const UserMenu = ({ className }: { className?: string }) => {
       >
         <span
           aria-hidden="true"
-          className="flex size-[35px] shrink-0 items-center justify-center rounded-full bg-brand-gold font-label text-[15px] leading-none font-semibold tracking-widest text-ink md:size-10"
+          className="relative flex size-[35px] shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-gold font-label text-[15px] leading-none font-semibold tracking-widest text-ink md:size-10"
         >
           {initials}
+          {avatar && (
+            <img
+              key={`${username}:${avatar}`}
+              src={avatar}
+              alt=""
+              className="absolute inset-0 size-full object-cover"
+              onError={(event) => {
+                event.currentTarget.hidden = true;
+              }}
+            />
+          )}
         </span>
         <span className="max-w-24 truncate font-body text-sm font-normal md:max-w-48 md:text-base">
           {isSigningOut ? "Выходим…" : username}

@@ -76,6 +76,8 @@ export {
   type ReviewReaction,
 } from "./reviews";
 export { zMovieCard, zUserMovieState, type MovieCard, type UserMovieState } from "./movie-schemas";
+export type { DeleteUserAvatarData, PutUserAvatarData } from "./generated";
+export { zPutUserAvatarResponse } from "./generated/zod.gen";
 export type { ChangeUsernameData } from "./generated";
 export { zChangeUsernameBody, zChangeUsernameResponse } from "./generated/zod.gen";
 export { API_BASE_URL } from "./config";
@@ -103,3 +105,4 @@ export {
 export { isAbortError } from "./transport/errors";
 export type { HttpMethod, Transport, TransportRequest, TransportResponse } from "./transport/types";
 export { buildUrl } from "./url";
+export { USER_AVATAR_PATH } from "./user-avatar";

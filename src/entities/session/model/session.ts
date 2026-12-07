@@ -9,6 +9,7 @@ import { $$notifications } from "@/shared/lib/notifications";
 import { loginRedirectRequested, router, routes } from "@/shared/routes";
 
 import { createSessionApi, type SessionCredentials, type SessionInfo, type SessionUser } from "../api";
+import { getAvatarUrl } from "../lib/avatar-url";
 import { toLocationPath } from "./location";
 
 export type SessionStatus = "unknown" | "guest" | "authenticated";
@@ -29,6 +30,7 @@ export const createSessionFactory = createFactory(() => {
   const signOutStarted = createEvent<SignOutErrorDisplay>();
   const signOutFailed = createEvent<ApiError>();
   const passwordSet = createEvent();
+  const avatarChanged = createEvent<string | null>();
   const profileDeleted = createEvent();
   const usernameSaved = createEvent<string>();
   const signOutCompleted = createEvent();
@@ -88,6 +90,12 @@ export const createSessionFactory = createFactory(() => {
     fn: (user, username) => ({ ...user!, username }),
     target: $user,
   });
+
+  const $avatarRevision = createStore(0);
+
+  const $avatarUrl = combine($user, $avatarRevision, (user, revision) =>
+    getAvatarUrl(user?.avatar_url ?? null, revision),
+  );
 
   concurrency(sessionQuery, { strategy: "TAKE_LATEST", abortAll: authCancelled });
 
@@ -186,6 +194,22 @@ export const createSessionFactory = createFactory(() => {
     target: $user,
   });
 
+  const avatarCommitted = sample({
+    clock: avatarChanged,
+    source: { user: $user, revision: $avatarRevision, allowed: $canUpdateUser },
+    filter: ({ user, allowed }) => user !== null && allowed,
+    fn: ({ user, revision }, avatar_url) => ({
+      user: { ...user!, avatar_url },
+      revision: avatar_url !== null && user?.avatar_url === avatar_url ? revision + 1 : 0,
+    }),
+  });
+
+  sample({ clock: avatarCommitted, fn: ({ user }) => user, target: $user });
+
+  sample({ clock: avatarCommitted, fn: ({ revision }) => revision, target: $avatarRevision });
+
+  sample({ clock: sessionUserChanged, fn: () => 0, target: $avatarRevision });
+
   sample({ clock: sessionCleared, fn: () => null, target: sessionUserReceived });
 
   sample({
@@ -262,6 +286,7 @@ export const createSessionFactory = createFactory(() => {
       signedOut,
       signOutRequested,
       passwordSet,
+      avatarChanged,
       profileDeleted,
       usernameSaved,
       sessionCreated,
@@ -273,6 +298,7 @@ export const createSessionFactory = createFactory(() => {
     outputs: {
       $status: readonly($status),
       $user: readonly($user),
+      $avatarUrl,
       $canUpdateUser,
       $isAuthenticated,
       $isSigningIn: readonly($isSigningIn),

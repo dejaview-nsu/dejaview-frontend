@@ -1,5 +1,6 @@
 import type { Transport } from "../transport/types";
 import { AUTH_ROUTES } from "./auth";
+import { userAvatar } from "./avatar";
 import { deleteProfile } from "./delete-profile";
 import { userMovieLists } from "./lists";
 import { movieCard, movieRating } from "./movies";
@@ -18,6 +19,8 @@ const ROUTES: Record<string, MockHandler> = {
   "POST /search/video": createSearchHandler("video"),
   "POST /search/text": textSearch,
   "GET /users/me": userProfile,
+  "PUT /users/me/avatar": userAvatar,
+  "DELETE /users/me/avatar": userAvatar,
   "DELETE /users/me": deleteProfile,
   "PUT /users/me/username": updateMockUsername,
 };

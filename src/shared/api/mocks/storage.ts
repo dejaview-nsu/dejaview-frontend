@@ -11,6 +11,7 @@ export const MOCK_STORAGE_KEYS = {
   usernameScenario: "dejaview:mocks:username",
   sessionPasswordless: "dejaview:mocks:session-passwordless",
   sessionAvatar: "dejaview:mocks:session-avatar",
+  avatarScenario: "dejaview:mocks:avatar",
   searchScenario: "dejaview:mocks:search",
   loginScenario: "dejaview:mocks:login",
   authScenario: "dejaview:mocks:auth",

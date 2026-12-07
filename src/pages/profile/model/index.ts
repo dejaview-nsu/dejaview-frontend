@@ -8,6 +8,5 @@ export {
   $$signOutDialog,
   $$userProfile,
   $tab,
-  comingSoonPressed,
   tabSelected,
 } from "./page";

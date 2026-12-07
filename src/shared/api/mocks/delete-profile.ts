@@ -3,7 +3,13 @@ import { COMMON_ERRORS } from "./fixtures";
 import { clearMockLists } from "./lists";
 import { anonymizeMockRatings } from "./ratings";
 import { anonymizeMockReviews } from "./reviews";
-import { clearMockSession, getMockAccountId, hasMockSession, markMockProfileDeleted } from "./session";
+import {
+  avatarStorageKey,
+  clearMockSession,
+  getMockAccountId,
+  hasMockSession,
+  markMockProfileDeleted,
+} from "./session";
 import { MOCK_STORAGE_KEYS } from "./storage";
 import { type MockHandler, mockResponse, wait } from "./utils";
 
@@ -42,6 +48,7 @@ export const deleteProfile: MockHandler = async ({ request, storage, delays }) =
   anonymizeMockRatings(storage, accountId);
   clearMockLists(storage);
   markMockProfileDeleted(storage, accountId);
+  storage.remove(avatarStorageKey(accountId));
   storage.remove(MOCK_STORAGE_KEYS.sessionAvatar);
   storage.remove(MOCK_STORAGE_KEYS.sessionPasswordless);
   clearMockSession(storage);
