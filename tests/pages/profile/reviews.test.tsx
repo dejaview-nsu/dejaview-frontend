@@ -104,8 +104,10 @@ describe("my reviews", () => {
     await user.click(screen.getByRole("tab", { name: "Мои отзывы" }));
     expect(screen.getByRole("textbox", { name: "Поиск по названию" })).toHaveValue("нет такого фильма");
     expect(screen.getByRole("button", { name: /^Название, А-Я/ })).toHaveAttribute("aria-pressed", "true");
-    await user.click(screen.getAllByRole("button", { name: "Очистить" })[0]);
+    await user.click(screen.getByRole("button", { name: "Очистить поле поиска" }));
     expect(await screen.findByRole("heading", { name: "Интерстеллар" })).toBeVisible();
+    expect(screen.getByRole("textbox", { name: "Поиск по названию" })).toHaveValue("");
+    expect(screen.queryByRole("button", { name: "Очистить поле поиска" })).not.toBeInTheDocument();
   });
 
   it("cancels the older request on sorting and on close, and ignores stale results after reopening", async () => {

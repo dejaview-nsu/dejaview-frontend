@@ -40,43 +40,37 @@ export const ListToolbar = ({
     <div className="mb-9 flex flex-col gap-4 md:mb-11 md:gap-8">
       <form
         role="search"
-        className="flex flex-wrap justify-center gap-3 md:justify-start"
+        className="flex flex-wrap justify-center gap-3 md:flex-nowrap md:justify-start"
         onSubmit={(event) => {
           event.preventDefault();
           submit();
         }}
       >
-        <div
-          className={cn(
-            "flex h-12 w-full items-center gap-1.5 border border-disabled-text bg-white pl-4 text-muted focus-within:outline-2 focus-within:outline-link",
-            hasAppliedSearch ? "md:w-90 md:pr-4" : "md:w-[32.5rem] md:max-w-[calc(100%_-_8rem)]",
-          )}
-        >
+        <div className="grid h-12 w-full min-w-0 grid-cols-[auto_minmax(0,1fr)_2.75rem] items-center gap-1.5 border border-disabled-text bg-white pl-4 text-muted focus-within:outline-2 focus-within:outline-link md:w-[32.5rem]">
           <Search size={18} aria-hidden="true" />
           <input
-            className="h-full min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-muted"
+            className="h-full min-w-0 bg-transparent text-ink outline-none placeholder:text-muted"
             aria-label="Поиск по названию"
             placeholder="Поиск по названию"
             value={draft}
             onChange={(event) => changeDraft(event.currentTarget.value)}
           />
-          <button
-            type="button"
-            aria-label="Очистить"
-            className={cn(
-              "grid size-11 shrink-0 place-items-center focus-visible:outline-2 focus-visible:outline-link",
-              hasAppliedSearch && "md:hidden",
-            )}
-            onClick={() => clear()}
-          >
-            <X size={20} aria-hidden="true" />
-          </button>
+          {draft.length > 0 && (
+            <button
+              type="button"
+              aria-label="Очистить поле поиска"
+              className="grid size-11 place-items-center focus-visible:outline-2 focus-visible:outline-link"
+              onClick={() => clear()}
+            >
+              <X size={20} aria-hidden="true" />
+            </button>
+          )}
         </div>
 
-        <Button type="submit" variant="brand" className="w-60 max-w-full md:w-auto">
+        <Button type="submit" variant="brand" className="w-60 max-w-full md:w-auto md:shrink-0">
           Найти
         </Button>
-        <div className={cn("hidden", hasAppliedSearch && "md:block")} inert={!hasAppliedSearch}>
+        <div className={cn("hidden md:block md:shrink-0", !hasAppliedSearch && "invisible")} inert={!hasAppliedSearch}>
           <Button variant="brand-secondary" onPress={() => clear()}>
             Очистить
           </Button>
